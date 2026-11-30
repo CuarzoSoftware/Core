@@ -4,6 +4,6 @@ executable(
     dependencies : [
         cz_core_dep
     ],
-    install : true)
+    install : false)
 
 

@@ -25,9 +25,10 @@ conf_file = configure_file(
     output : CONF_FILE_NAME,
     configuration : conf)
 
+# With the other headers: <CZ/Core/CZCoreVersion.h>
 install_data(
     conf_file,
-    install_dir: HEADERS_INSTALL_DIR)
+    install_dir: join_paths(HEADERS_INSTALL_DIR, 'CZ/Core'))
 
 # -------------- DEPENDENCIES --------------
 
