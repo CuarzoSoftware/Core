@@ -17,6 +17,7 @@ struct CZ::CZPresentationTime
         VSync           = 0x1, ///< Presentation was vsync'd.
         HWClock         = 0x2, ///< Hardware provided the presentation timestamp.
         HWCompletion    = 0x4, ///< Hardware signaled the start of the presentation.
+        ZeroCopy        = 0x8, ///< A client buffer was presented directly, with no copy (direct scanout).
     };
 
     UInt64 paintEventId;    ///< Id of the paint event

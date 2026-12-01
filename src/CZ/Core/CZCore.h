@@ -128,6 +128,12 @@ public:
     size_t animationCount() const noexcept { return m_animations.size(); }
 
     /**
+     * @brief The registered animation objects (running or not, see CZAnimation::isRunning()), e.g. to
+     *        debug which ones keep running.
+     */
+    const std::vector<CZAnimation*> &animations() const noexcept { return m_animations; }
+
+    /**
      * @brief Whether any registered animation is currently running.
      *
      * @return true if at least one animation is running, false otherwise.
