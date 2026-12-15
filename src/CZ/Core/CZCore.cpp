@@ -230,7 +230,20 @@ void CZCore::updateEventSources() noexcept
         if (m_currentEventSources[i].use_count() == 1)
         {
             CZLog(CZDebug, CZLN, "Event source destroyed fd: {}", m_currentEventSources[i]->fd());
-            epoll_ctl(m_epollFd, EPOLL_CTL_DEL, m_currentEventSources[i]->fd(), NULL);
+
+            /* If the fd was closed by its owner (CZOwn::Borrow) the kernel already removed it, and a source
+             * created since may have the same number: deleting it would leave that one deaf. */
+            const auto reused = [&](const std::vector<std::shared_ptr<CZEventSource>> &sources)
+            {
+                for (const auto &source : sources)
+                    if (source != m_currentEventSources[i] && source->fd() == m_currentEventSources[i]->fd())
+                        return true;
+                return false;
+            };
+
+            if (!reused(m_pendingEventSources) && !reused(m_currentEventSources))
+                epoll_ctl(m_epollFd, EPOLL_CTL_DEL, m_currentEventSources[i]->fd(), NULL);
+
             m_currentEventSources[i] = m_currentEventSources.back();
             m_currentEventSources.pop_back();
         }
