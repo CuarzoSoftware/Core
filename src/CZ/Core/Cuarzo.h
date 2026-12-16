@@ -42,6 +42,7 @@ namespace CZ
     class CZBusWorker;
     class CZColorSchemeMonitor;
     class CZMouseSettings;
+    class CZDoubleClick;
 
     struct CZPresentationTime;
     struct CZRRect;
