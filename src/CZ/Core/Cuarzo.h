@@ -27,6 +27,7 @@ namespace CZ
     class CZLinearAnimation;
     class CZSpringAnimation;
     class CZEase;
+    class CZCubicBezier;
     class CZSafeEventQueue;
     class CZLockGuard;
     class CZKeymap;
@@ -46,6 +47,7 @@ namespace CZ
 
     struct CZPresentationTime;
     struct CZRRect;
+    struct CZBattery;
     struct CZBorderRadius;
 
     class CZSharedMemory;
