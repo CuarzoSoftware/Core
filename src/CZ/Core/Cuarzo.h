@@ -55,6 +55,7 @@ namespace CZ
     class CZStringUtils;
     class CZVectorUtils;
     class CZProcess;
+    class CZThread;
     class CZMathUtils;
     class CZSetUtils;
     class CZColorUtils;
