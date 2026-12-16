@@ -315,3 +315,25 @@ fail:
         loadComposeTable("C");
     }
 }
+
+static bool ModHeld(xkb_state *state, const char *name) noexcept
+{
+    return xkb_state_mod_name_is_active(state, name, XKB_STATE_MODS_DEPRESSED) > 0;
+}
+
+bool CZKeymap::ctrl() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_CTRL); }
+bool CZKeymap::shift() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_SHIFT); }
+bool CZKeymap::alt() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_ALT); }
+bool CZKeymap::super() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_LOGO); }
+
+UInt32 CZKeymap::baseKeysym(UInt32 code) const noexcept
+{
+    const xkb_keycode_t key { code + 8 };
+    const xkb_layout_index_t layout { xkb_state_key_get_layout(m_state, key) };
+    const xkb_keysym_t *syms {};
+
+    if (layout == XKB_LAYOUT_INVALID || xkb_keymap_key_get_syms_by_level(m_keymap, key, layout, 0, &syms) < 1)
+        return 0;
+
+    return xkb_keysym_to_lower(syms[0]);
+}

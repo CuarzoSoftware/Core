@@ -55,6 +55,23 @@ public:
     /** @brief The XKB state (never `nullptr`). */
     xkb_state *state() const noexcept { return m_state; }
 
+    /** @brief Whether a Control key is held (depressed, not latched or locked). */
+    bool ctrl() const noexcept;
+    /** @brief Whether a Shift key is held (depressed, not latched or locked). */
+    bool shift() const noexcept;
+    /** @brief Whether an Alt key is held (depressed, not latched or locked). */
+    bool alt() const noexcept;
+    /** @brief Whether a Super (Logo) key is held (depressed, not latched or locked). */
+    bool super() const noexcept;
+
+    /**
+     * @brief The keysym of the key @p code (evdev, e.g. `KEY_Z`) with no modifier, in the current
+     *        layout: e.g. `XKB_KEY_z` with Shift held, `XKB_KEY_1` for the key of "1" and "!".
+     *
+     * For matching shortcuts, which name keys by what they show unshifted. 0 if the key has none.
+     */
+    UInt32 baseKeysym(UInt32 code) const noexcept;
+
     /** @brief Current modifiers state, updated by feed() and updateModifiers(). */
     const CZKeyModifiers &modifiers() const noexcept { return m_modifiers; }
 
