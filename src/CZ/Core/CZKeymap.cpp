@@ -1,6 +1,7 @@
 #include <CZ/Core/Events/CZKeyboardKeyEvent.h>
 #include <CZ/Core/CZSharedMemory.h>
 #include <CZ/Core/CZKeymap.h>
+#include <CZ/Core/CZCore.h>
 #include <CZ/Core/CZLog.h>
 #include <cstring>
 #include <unistd.h>
@@ -325,6 +326,18 @@ bool CZKeymap::ctrl() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_CTRL
 bool CZKeymap::shift() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_SHIFT); }
 bool CZKeymap::alt() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_ALT); }
 bool CZKeymap::super() const noexcept { return ModHeld(m_state, XKB_MOD_NAME_LOGO); }
+
+static bool HeldNow(bool (CZKeymap::*held)() const noexcept) noexcept
+{
+    auto core { CZCore::Get() };
+    auto keymap { core ? core->keymap() : nullptr };
+    return keymap && (keymap.get()->*held)();
+}
+
+bool CZKeymap::CtrlHeld() noexcept { return HeldNow(&CZKeymap::ctrl); }
+bool CZKeymap::ShiftHeld() noexcept { return HeldNow(&CZKeymap::shift); }
+bool CZKeymap::AltHeld() noexcept { return HeldNow(&CZKeymap::alt); }
+bool CZKeymap::SuperHeld() noexcept { return HeldNow(&CZKeymap::super); }
 
 UInt32 CZKeymap::baseKeysym(UInt32 code) const noexcept
 {

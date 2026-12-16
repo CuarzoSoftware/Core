@@ -64,6 +64,15 @@ public:
     /** @brief Whether a Super (Logo) key is held (depressed, not latched or locked). */
     bool super() const noexcept;
 
+    /// @name Modifiers held now
+    /// ctrl(), shift(), alt() and super() of the current keymap (CZCore::keymap()). `false` without one.
+    ///@{
+    static bool CtrlHeld() noexcept;
+    static bool ShiftHeld() noexcept;
+    static bool AltHeld() noexcept;
+    static bool SuperHeld() noexcept;
+    ///@}
+
     /**
      * @brief The keysym of the key @p code (evdev, e.g. `KEY_Z`) with no modifier, in the current
      *        layout: e.g. `XKB_KEY_z` with Shift held, `XKB_KEY_1` for the key of "1" and "!".
