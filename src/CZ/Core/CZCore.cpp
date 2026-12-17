@@ -115,6 +115,16 @@ void CZCore::postEvent(std::shared_ptr<CZEvent> event, CZObject &object) noexcep
     m_eventQueue.addEvent(event, object);
 }
 
+void CZCore::dispatchPostedEvents() noexcept
+{
+    // Bounded: handlers that always post again go on in the next iteration
+    for (int round = 0; round < 8 && !m_eventQueue.empty(); round++)
+    {
+        CZSafeEventQueue tmp { std::move(m_eventQueue) };
+        tmp.dispatch();
+    }
+}
+
 CZCore::CZCore() noexcept
 {
     CZLog(CZInfo, CZLN, "CZCore created");

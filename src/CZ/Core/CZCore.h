@@ -94,6 +94,14 @@ public:
     void postEvent(std::shared_ptr<CZEvent> event, CZObject &object) noexcept;
 
     /**
+     * @brief Delivers the events posted so far now, instead of in the next loop iteration.
+     *
+     * Also the ones posted while handling them (up to a few rounds). Useful before drawing, so a
+     * frame doesn't show what those events are about to change.
+     */
+    void dispatchPostedEvents() noexcept;
+
+    /**
      * @brief Updates all running animations.
      *
      * Can be called manually for fine-grained control, such as syncing with

@@ -77,6 +77,9 @@ public:
      */
     void dispatch() noexcept;
 
+    /** @brief Whether there are no events queued. */
+    bool empty() const noexcept { return m_queue.empty(); }
+
 private:
 
     struct SafeEvent
