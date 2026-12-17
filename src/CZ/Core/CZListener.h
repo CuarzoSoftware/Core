@@ -65,11 +65,21 @@ public:
     }
 
 private:
+    // GCC may devirtualize invoke() speculatively, guessing another signal's listener, and then
+    // warn that this reads past a smaller tuple. That path is behind a type check it never passes:
+    // a listener always gets the tuple of its own signal's Args (see CZSignal::subscribe())
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
     template<std::size_t... I>
     void call(std::tuple<Args...> &t, std::index_sequence<I...>)
     {
         m_callback(std::get<I>(t)...);
     }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
     F m_callback;
 };

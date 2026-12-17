@@ -18,10 +18,17 @@ namespace CZ
     {
     public:
         /**
+         * @brief Construct an empty CZSpFd (no file descriptor).
+         *
+         * Not explicit, so aggregates holding one can be value-initialized with `{}`.
+         */
+        CZSpFd() noexcept = default;
+
+        /**
          * @brief Construct a CZSpFd.
          * @param fd The file descriptor to wrap, or -1 if none.
          */
-        explicit CZSpFd(int fd = -1) noexcept : m_fd(fd) {}
+        explicit CZSpFd(int fd) noexcept : m_fd(fd) {}
 
         /**
          * @brief Destroy the CZSpFd and close the file descriptor if valid.
@@ -134,7 +141,7 @@ namespace CZ
         }
 
     private:
-        int m_fd;
+        int m_fd { -1 };
     };
 }
 
