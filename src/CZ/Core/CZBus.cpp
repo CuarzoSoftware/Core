@@ -2,6 +2,7 @@
 #include <CZ/Core/CZBus.h>
 #include <CZ/Core/CZLog.h>
 #include <systemd/sd-bus.h>
+#include <cstring>
 
 using namespace CZ;
 

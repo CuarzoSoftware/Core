@@ -1,5 +1,6 @@
 #include <CZ/Core/Utils/CZRegionUtils.h>
 #include <CZ/skia/core/SkRegion.h>
+#include <limits>
 
 using namespace CZ;
 

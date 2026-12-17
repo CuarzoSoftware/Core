@@ -3,6 +3,7 @@
 
 #include <CZ/Core/Cuarzo.h>
 #include <CZ/skia/core/SkColor.h>
+#include <algorithm>
 
 /**
  * @brief Color helper functions.

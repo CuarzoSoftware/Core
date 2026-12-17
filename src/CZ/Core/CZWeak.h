@@ -4,6 +4,7 @@
 #include <CZ/Core/CZLockGuard.h>
 #include <CZ/Core/Cuarzo.h>
 #include <functional>
+#include <vector>
 
 /// @cond INTERNAL
 class CZ::CZWeakUtils
