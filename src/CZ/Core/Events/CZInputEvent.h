@@ -5,7 +5,7 @@
 #include <memory>
 
 /**
- * @brief Base class for pointer, keyboard and touch events.
+ * @brief Base class for pointer, keyboard, touch and tablet events.
  */
 class CZ::CZInputEvent : public CZEvent
 {
@@ -18,6 +18,12 @@ public:
     UInt64 us { CZTime::Us() };
     /** @brief The input device that generated the event, if known. */
     std::shared_ptr<CZInputDevice> device;
+    /**
+     * @brief The state of the tablet tool (e.g. a pen) that generated the event, see CZTabletToolSample.
+     *
+     * Set in tablet tool events and in the pointer events made from them, `nullptr` in any other.
+     */
+    std::shared_ptr<const CZTabletToolSample> pen;
 };
 
 #endif // CZ_CZINPUTEVENT_H

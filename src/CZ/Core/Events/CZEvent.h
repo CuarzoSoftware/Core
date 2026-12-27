@@ -27,7 +27,7 @@ public:
     /**
      * @brief Event types.
      *
-     * The `*_First` and `*_Last` values delimit the input, pointer, keyboard and touch ranges
+     * The `*_First` and `*_Last` values delimit the input, pointer, keyboard, touch and tablet ranges
      * (see isInputEvent(), isPointerEvent(), etc.). Custom event types should start at @ref Type::User.
      */
     enum class Type
@@ -69,7 +69,21 @@ public:
         TouchUp, ///< CZTouchUpEvent
         TouchCancel, ///< CZTouchCancelEvent
         Touch_Last = TouchCancel, ///< Last touch event type.
-        Input_Last = Touch_Last, ///< Last input event type.
+
+        Tablet_First, ///< First tablet event type.
+        TabletToolProximity = Tablet_First, ///< CZTabletToolProximityEvent
+        TabletToolEnter, ///< CZTabletToolEnterEvent
+        TabletToolLeave, ///< CZTabletToolLeaveEvent
+        TabletToolMove, ///< CZTabletToolMoveEvent
+        TabletToolTip, ///< CZTabletToolTipEvent
+        TabletToolButton, ///< CZTabletToolButtonEvent
+        TabletPadButton, ///< CZTabletPadButtonEvent
+        TabletPadRing, ///< CZTabletPadRingEvent
+        TabletPadStrip, ///< CZTabletPadStripEvent
+        TabletPadDial, ///< CZTabletPadDialEvent
+        TabletPadMode, ///< CZTabletPadModeEvent
+        Tablet_Last = TabletPadMode, ///< Last tablet event type.
+        Input_Last = Tablet_Last, ///< Last input event type.
 
         WindowState, ///< CZWindowStateEvent
 
@@ -114,7 +128,7 @@ public:
         return false;
     }
 
-    /** @brief Whether the event is an input event (pointer, keyboard or touch, see CZInputEvent). */
+    /** @brief Whether the event is an input event (pointer, keyboard, touch or tablet, see CZInputEvent). */
     bool isInputEvent() const noexcept { return type() >= Type::Input_First && type() <= Type::Input_Last; }
     /** @brief Whether the event is a pointer event. */
     bool isPointerEvent() const noexcept { return type() >= Type::Pointer_First && type() <= Type::Pointer_Last; };
@@ -122,6 +136,8 @@ public:
     bool isKeyboardEvent() const noexcept { return type() >= Type::Keyboard_First && type() <= Type::Keyboard_Last; };
     /** @brief Whether the event is a touch event. */
     bool isTouchEvent() const noexcept { return type() >= Type::Touch_First && type() <= Type::Touch_Last; };
+    /** @brief Whether the event is a graphics tablet event, from a tool (e.g. a pen) or a pad. */
+    bool isTabletEvent() const noexcept { return type() >= Type::Tablet_First && type() <= Type::Tablet_Last; };
 
     /**
      * @brief Creates a deep copy of the event.

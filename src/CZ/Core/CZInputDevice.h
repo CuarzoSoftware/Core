@@ -3,6 +3,8 @@
 
 #include <CZ/Core/CZObject.h>
 #include <CZ/Core/CZBitset.h>
+#include <CZ/Core/CZTabletPadInfo.h>
+#include <CZ/skia/core/SkSize.h>
 #include <memory>
 #include <string>
 
@@ -102,6 +104,32 @@ public:
 
     /** @brief Which member of @ref nativeHandle is valid. */
     NativeHandleType nativeHandleType;
+
+    /** @brief Path of the device (e.g. `/dev/input/event5`), empty if unknown. */
+    std::string path;
+
+    /** @brief Bus type of the device, a `BUS_*` value of `<linux/input.h>` (e.g. `BUS_USB`), 0 if unknown. */
+    UInt32 busType { 0 };
+
+    /**
+     * @brief Name of the output (e.g. `eDP-1`) the device is part of or was assigned to by the system, empty if unknown.
+     *
+     * E.g. a touchscreen or a tablet with a screen.
+     */
+    std::string outputName;
+
+    /** @brief Physical size of the device in millimeters (e.g. the area of a tablet), empty if unknown. */
+    SkSize sizeMm { 0.f, 0.f };
+
+    /**
+     * @brief Identifies the physical device this one is part of, 0 if unknown.
+     *
+     * A physical device may show up as many input devices, e.g. a tablet and its pad: they have the same value.
+     */
+    UInt64 groupId { 0 };
+
+    /** @brief The buttons, rings, strips and dials of a @ref TabletPad, `nullptr` for other devices. */
+    std::shared_ptr<const CZTabletPadInfo> padInfo;
 
 private:
     CZInputDevice(CZBitset<Capability> caps, const std::string &name, UInt32 vendorId, UInt32 productId, NativeHandleType nativeHandleType, NativeHandle nativeHandle) noexcept :

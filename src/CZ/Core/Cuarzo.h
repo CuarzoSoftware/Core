@@ -20,6 +20,7 @@ namespace CZ
     class CZObject;
     class CZTime;
     class CZInputDevice;
+    class CZTabletTool;
     class CZEventSource;
     class CZBooleanEventSource;
     class CZTimer;
@@ -49,6 +50,8 @@ namespace CZ
     struct CZRRect;
     struct CZBattery;
     struct CZBorderRadius;
+    struct CZTabletToolSample;
+    struct CZTabletPadInfo;
 
     class CZSharedMemory;
     class CZRegionUtils;
@@ -97,6 +100,20 @@ namespace CZ
     class CZTouchMoveEvent;
     class CZTouchFrameEvent;
     class CZTouchCancelEvent;
+
+    class CZTabletToolProximityEvent;
+    class CZTabletToolEnterEvent;
+    class CZTabletToolLeaveEvent;
+    class CZTabletToolMoveEvent;
+    class CZTabletToolTipEvent;
+    class CZTabletToolButtonEvent;
+
+    class CZTabletPadEvent;
+    class CZTabletPadButtonEvent;
+    class CZTabletPadRingEvent;
+    class CZTabletPadStripEvent;
+    class CZTabletPadDialEvent;
+    class CZTabletPadModeEvent;
 
     class CZInputDevicePluggedEvent;
     class CZInputDeviceUnpluggedEvent;
