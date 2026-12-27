@@ -89,3 +89,4 @@ pkg.generate(
 # -------------- TESTS --------------
 
 subdir('src/tests/cz-core-timers')
+subdir('src/tests/cz-core-worker')

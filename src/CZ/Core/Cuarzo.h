@@ -42,6 +42,7 @@ namespace CZ
     class CZLogger;
     class CZBus;
     class CZBusWorker;
+    class CZWorker;
     class CZColorSchemeMonitor;
     class CZMouseSettings;
     class CZDoubleClick;
