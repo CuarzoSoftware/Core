@@ -3,6 +3,7 @@
 
 #include <CZ/Core/Events/CZEvent.h>
 #include <memory>
+#include <optional>
 
 /**
  * @brief Base class for pointer, keyboard, touch and tablet events.
@@ -24,6 +25,13 @@ public:
      * Set in tablet tool events and in the pointer events made from them, `nullptr` in any other.
      */
     std::shared_ptr<const CZTabletToolSample> pen;
+    /**
+     * @brief The touch point (e.g. a finger) that generated the event, see CZTouchDownEvent::id.
+     *
+     * Only set in the pointer events made from a touch point (or from several: the first one). Touch events
+     * have an id of their own.
+     */
+    std::optional<Int32> touchId;
 };
 
 #endif // CZ_CZINPUTEVENT_H

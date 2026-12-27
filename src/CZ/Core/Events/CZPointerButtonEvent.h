@@ -18,6 +18,12 @@ public:
     UInt32 button { BTN_LEFT };
     /** @brief `true` if the button was pressed, `false` if released. */
     bool pressed {};
+    /**
+     * @brief `true` in a release that isn't a click: what was pressed must be forgotten without doing anything.
+     *
+     * Only in those made from a touch point, e.g. if it ended up scrolling.
+     */
+    bool cancelled {};
 };
 
 #endif // CZ_CZPOINTERBUTTONEVENT_H
