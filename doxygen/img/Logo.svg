@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <title>Cuarzo Core</title>
+  <g fill="none" stroke="#303438" stroke-linecap="round">
+    <path stroke-width="20" d="M95.36 24.64A50 50 0 1 0 95.36 95.36"/>
+    <path stroke-width="10" d="M42.88 43.88A23.5 23.5 0 1 1 42.88 77.12"/>
+  </g>
+  <circle cx="60" cy="60" r="10" fill="#303438"/>
+</svg>
