@@ -59,6 +59,12 @@ namespace CZ
     class CZStringUtils;
     class CZVectorUtils;
     class CZProcess;
+    class CZPaths;
+    class CZFileUtils;
+    class CZBase64;
+    class CZConfigFile;
+    class CZRecordFile;
+    class CZFileMonitor;
     class CZThread;
     class CZMathUtils;
     class CZSetUtils;

@@ -1,12 +1,19 @@
 #include <CZ/Core/Utils/CZProcess.h>
+#include <CZ/Core/Utils/CZStringUtils.h>
+#include <CZ/Core/CZSpFd.h>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <thread>
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstring>
 #include <spawn.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -33,8 +40,8 @@ namespace
     Spawner *s_spawner {};
     std::once_flag s_once;
 
-    // Returns the pid, or -1
-    pid_t Spawn(const std::vector<std::string> &args, const std::vector<std::string> &env) noexcept
+    // Returns the pid, or -1. With @p output, that's its standard one, and it has no input nor errors
+    pid_t Spawn(const std::vector<std::string> &args, const std::vector<std::string> &env, int output = -1) noexcept
     {
         std::vector<char*> argv;
         argv.reserve(args.size() + 1);
@@ -68,6 +75,14 @@ namespace
 
         posix_spawn_file_actions_t actions;
         posix_spawn_file_actions_init(&actions);
+
+        if (output >= 0)
+        {
+            posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO);
+            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+            posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+        }
+
         posix_spawn_file_actions_addclosefrom_np(&actions, 3);
 
         pid_t pid;
@@ -118,13 +133,18 @@ namespace
     }
 }
 
+// Anything else isn't a variable
+static void OnlyVariables(std::vector<std::string> &env) noexcept
+{
+    std::erase_if(env, [](const std::string &v){ return v.find('=') == std::string::npos || v.starts_with('='); });
+}
+
 bool CZProcess::SpawnDetached(std::vector<std::string> argv, std::vector<std::string> env) noexcept
 {
     if (argv.empty() || argv[0].empty())
         return false;
 
-    // Anything else isn't a variable
-    std::erase_if(env, [](const std::string &v){ return v.find('=') == std::string::npos || v.starts_with('='); });
+    OnlyVariables(env);
 
     std::call_once(s_once, []{
         s_spawner = new Spawner();
@@ -138,4 +158,105 @@ bool CZProcess::SpawnDetached(std::vector<std::string> argv, std::vector<std::st
 
     s_spawner->cv.notify_one();
     return true;
+}
+
+CZProcess::Result CZProcess::Run(const std::vector<std::string> &argv, const std::vector<std::string> &env, UInt32 timeoutMs) noexcept
+{
+    using Clock = std::chrono::steady_clock;
+    Result result;
+    int fds[2];
+
+    if (argv.empty() || argv[0].empty() || pipe2(fds, O_CLOEXEC) != 0)
+        return result;
+
+    const auto deadline { Clock::now() + std::chrono::milliseconds(timeoutMs) };
+    const auto left { [&]{ return std::max<Int64>(0, std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count()); } };
+
+    CZSpFd in { fds[0] }, out { fds[1] };
+
+    // Closed standard descriptors: the pipe took their numbers, which the program's ones replace
+    if (out.get() <= STDERR_FILENO)
+        out = CZSpFd { fcntl(out.get(), F_DUPFD_CLOEXEC, STDERR_FILENO + 1) };
+
+    if (out.get() < 0)
+        return result;
+
+    std::vector<std::string> variables { env };
+    OnlyVariables(variables);
+    const pid_t pid { Spawn(argv, variables, out.get()) };
+    out.close();
+
+    if (pid <= 0)
+        return result;
+
+    bool late { false };
+    char buffer[4096];
+
+    while (true)
+    {
+        pollfd p { in.get(), POLLIN, 0 };
+        const int ready { poll(&p, 1, timeoutMs ? int(std::min<Int64>(left(), INT32_MAX)) : -1) };
+
+        if (ready < 0 && errno == EINTR)
+            continue;
+
+        if (ready == 0)
+        {
+            late = true;
+            break;
+        }
+
+        const ssize_t n { ready < 0 ? 0 : read(in.get(), buffer, sizeof(buffer)) };
+
+        if (n > 0)
+            result.output.append(buffer, size_t(n));
+        else if (n == 0 || errno != EINTR)
+            break;
+    }
+
+    int status { 0 };
+    pid_t waited { 0 };
+
+    // It may close its output and go on
+    while (timeoutMs && !late && (waited = waitpid(pid, &status, WNOHANG)) == 0)
+    {
+        if (left() == 0)
+            late = true;
+        else
+            usleep(1000);
+    }
+
+    if (late)
+        kill(-pid, SIGKILL); // And what it started: it has its own session
+
+    if (waited == 0)
+        do waited = waitpid(pid, &status, 0); while (waited < 0 && errno == EINTR);
+
+    if (!late && waited == pid && WIFEXITED(status))
+        result.status = WEXITSTATUS(status);
+
+    return result;
+}
+
+std::string CZProcess::Find(const std::string &program) noexcept
+{
+    const auto runs { [](const std::string &path){
+        struct stat st {};
+        return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(path.c_str(), X_OK) == 0;
+    } };
+
+    if (program.empty())
+        return {};
+
+    // As the shell: a path isn't searched
+    if (program.find('/') != std::string::npos)
+        return runs(program) ? program : std::string();
+
+    const char *path { getenv("PATH") };
+
+    for (const std::string &dir : CZStringUtils::Split(path ? path : "/usr/local/bin:/usr/bin:/bin", ':'))
+        if (const std::string file { (dir.empty() ? "." : dir) + "/" + program }; runs(file))
+            return file;
+
+    return {};
 }

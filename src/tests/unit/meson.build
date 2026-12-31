@@ -1,5 +1,5 @@
 # One program for each file, so they run in parallel and a crash doesn't hide the other results
-foreach name : ['abi', 'animations', 'date', 'keymap', 'loop', 'object', 'signal', 'system', 'timers', 'types', 'worker']
+foreach name : ['abi', 'animations', 'config', 'date', 'files', 'keymap', 'loop', 'object', 'signal', 'system', 'timers', 'types', 'worker']
     test(
         name,
         executable(

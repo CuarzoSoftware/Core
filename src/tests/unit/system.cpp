@@ -12,25 +12,11 @@
 #include <fstream>
 #include <sys/eventfd.h>
 #include <thread>
+#include "TempDir.h"
 
 using namespace CZ;
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;
-
-namespace
-{
-    struct TempDir
-    {
-        TempDir()
-        {
-            std::string name { fs::temp_directory_path() / "cz-core-test-XXXXXX" };
-            path = mkdtemp(name.data());
-        }
-
-        ~TempDir() { fs::remove_all(path); }
-        fs::path path;
-    };
-}
 
 static bool IsOpen(int fd) { return fcntl(fd, F_GETFD) != -1; }
 
