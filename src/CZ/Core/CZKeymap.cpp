@@ -4,6 +4,7 @@
 #include <CZ/Core/CZCore.h>
 #include <CZ/Core/CZLog.h>
 #include <cstring>
+#include <linux/input-event-codes.h>
 #include <unistd.h>
 
 using namespace CZ;
@@ -171,7 +172,10 @@ void CZKeymap::feed(const CZKeyboardKeyEvent &e) noexcept
             return;
         }
 
-        if (!isClient())
+        // Not Ctrl+Super+Space, which shows the emojis (see AKCoreTextEditor): with several keyboard
+        // layouts, XKB's "grp:win_space_toggle" would switch them too, as it ignores Ctrl. The space
+        // bar has no other effect on the state
+        if (!isClient() && !(e.code == KEY_SPACE && ctrl() && super()))
             xkb_state_update_key(m_state, code, XKB_KEY_DOWN);
 
         e.symbol = xkb_state_key_get_one_sym(m_state, code);
