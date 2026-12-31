@@ -4,20 +4,18 @@
     <img src="https://img.shields.io/badge/license-LGPLv2.1-blue.svg" alt="Cuarzo Core is released under the LGPLv2.1 license." />
   </a>
   <a href="https://github.com/CuarzoSoftware/Core">
-    <img src="https://img.shields.io/badge/version-0.1.0--alpha-brightgreen" alt="Current Cuarzo Core version." />
+    <img src="https://img.shields.io/badge/version-0.1.0-brightgreen" alt="Current Cuarzo Core version." />
   </a>
 </p>
 
 # Core
 
-> ⚠️ **Breaking API changes may happen until v0.1.0 is released.**
-
 **Core** is a C++ library for Linux with the classes and utilities shared by every Cuarzo project, such as [Ream](https://github.com/CuarzoSoftware/Ream), [Kay](https://github.com/CuarzoSoftware/Kay), [Marco](https://github.com/CuarzoSoftware/Marco) and [Louvre](https://github.com/CuarzoSoftware/Louvre).
 
 ### Links
 
-- [📖 C++ API Documentation](https://cuarzosoftware.github.io/Cuarzo/)
-- [📦 Downloads](https://github.com/CuarzoSoftware/Cuarzo)
+- [📖 C++ API Documentation](https://cuarzosoftware.github.io/Cuarzo/group__module__core.html)
+- [📦 Downloads](https://github.com/CuarzoSoftware/Cuarzo/blob/main/PACKAGES.md)
 - [⚙️ Environment Variables](https://cuarzosoftware.github.io/Cuarzo/environment_page.html)
 - [🧪 Testing](https://cuarzosoftware.github.io/Cuarzo/testing_page.html)
 
