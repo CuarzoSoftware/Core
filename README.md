@@ -17,7 +17,7 @@
 - [📖 C++ API Documentation](https://cuarzosoftware.github.io/Cuarzo/group__module__core.html)
 - [📦 Downloads](https://github.com/CuarzoSoftware/Cuarzo/blob/main/PACKAGES.md)
 - [⚙️ Environment Variables](https://cuarzosoftware.github.io/Cuarzo/environment_page.html)
-- [🧪 Testing](https://cuarzosoftware.github.io/Cuarzo/testing_page.html)
+- [🧪 Testing](doxygen/md/Testing.md)
 
 ### Features
 

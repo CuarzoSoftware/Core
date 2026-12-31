@@ -1,6 +1,6 @@
-# Testing {#testing_page}
+# Testing
 
-@ref module_core has unit tests, in [src/tests/unit](https://github.com/CuarzoSoftware/Core/tree/main/src/tests/unit). They use [GoogleTest](https://github.com/google/googletest) and are disabled by default.
+Core has unit tests, in [src/tests/unit](../../src/tests/unit). They use [GoogleTest](https://github.com/google/googletest) and are disabled by default.
 
 ## Building and Running
 
