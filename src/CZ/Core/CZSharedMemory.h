@@ -18,7 +18,7 @@ public:
     /**
      * @brief Creates and maps a shared memory object of @p size bytes.
      *
-     * @param size Size in bytes.
+     * @param size Size in bytes, not 0.
      * @param oflag Flags passed to `shm_open()`.
      * @param mode Permissions passed to `shm_open()`.
      * @return The shared memory, or `nullptr` on failure.
@@ -26,27 +26,26 @@ public:
     static std::shared_ptr<CZSharedMemory> Make(size_t size, int oflag = O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, mode_t mode = 0666) noexcept;
 
     /** @brief File descriptor of the shared memory object. */
-    int fd() const noexcept { return m_fd; }
+    int fd() const noexcept;
 
     /** @brief Name of the shared memory object, as passed to `shm_open()`. */
-    const std::string &name() const noexcept { return m_name; }
+    const std::string &name() const noexcept;
 
     /** @brief Address of the read/write mapping. */
-    void *map() const noexcept { return m_map; }
+    void *map() const noexcept;
 
     /** @brief Size in bytes. */
-    size_t size() const noexcept { return m_size; }
+    size_t size() const noexcept;
 
     /**
      * @brief Resizes the object and remaps it. map() may change.
      *
-     * @return `true` on success. On failure the previous mapping may already have been released.
+     * @return `true` on success. On failure (e.g. a size of 0) the current size and mapping are kept.
      */
     bool resize(size_t size) noexcept;
     ~CZSharedMemory() noexcept;
 private:
-    CZSharedMemory(size_t size, int fd, void *map, const std::string &name) noexcept :
-        m_size(size), m_fd(fd), m_map(map), m_name(name) {}
+    CZSharedMemory(size_t size, int fd, void *map, const std::string &name) noexcept;
     size_t m_size;
     int m_fd;
     void *m_map;

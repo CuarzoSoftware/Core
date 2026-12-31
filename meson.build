@@ -88,5 +88,9 @@ pkg.generate(
 
 # -------------- TESTS --------------
 
-subdir('src/tests/cz-core-timers')
-subdir('src/tests/cz-core-worker')
+# Unit tests: meson setup <builddir> -Dtests=enabled && meson test -C <builddir> --suite cz-core
+gtest_dep = dependency('gtest', required : get_option('tests'))
+
+if gtest_dep.found()
+    subdir('src/tests/unit')
+endif

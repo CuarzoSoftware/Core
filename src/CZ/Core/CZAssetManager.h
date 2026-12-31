@@ -1,6 +1,7 @@
 #ifndef CZ_CZASSETMANAGER_H
 #define CZ_CZASSETMANAGER_H
 
+#include <cassert>
 #include <memory>
 #include <unordered_map>
 #include <tuple>

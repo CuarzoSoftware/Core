@@ -4,6 +4,7 @@
 #include <CZ/Core/CZEventSource.h>
 #include <sys/timerfd.h>
 #include <chrono>
+#include <memory>
 
 /**
  * @brief Timer Event Source.
@@ -75,7 +76,7 @@ public:
      *
      * @param callback The callback function.
      */
-    void setCallback(const Callback &callback) noexcept { m_callback = callback; }
+    void setCallback(const Callback &callback) noexcept;
 
     /**
      * @brief Gets the callback function.
@@ -84,7 +85,7 @@ public:
      *
      * @return The callback function.
      */
-    const Callback &callback() const noexcept { return m_callback; }
+    const Callback &callback() const noexcept;
 
     /**
      * @brief Gets the timeout.
@@ -93,24 +94,20 @@ public:
      *
      * @return The timeout in milliseconds.
      */
-    UInt32 timeoutMs() const noexcept { return m_timeoutMs; }
+    UInt32 timeoutMs() const noexcept;
 
     /**
      * @brief Checks if the timer is running.
      *
      * @return `true` if the timer is running, `false` otherwise.
      */
-    bool running() const noexcept { return m_running; }
+    bool running() const noexcept;
 
 private:
     friend class CZCore;
     CZTimer(bool oneShoot, const Callback &callback, UInt64 timeoutMs) noexcept;
     void init() noexcept;
-    Callback m_callback;
-    UInt32 m_timeoutMs { 0 };
-    std::chrono::steady_clock::time_point m_beginTime;
-    bool m_processed { false };
-    bool m_running { false };
-    bool m_oneShoot;
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 #endif // CZ_CZTIMER_H

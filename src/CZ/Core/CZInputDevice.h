@@ -70,10 +70,9 @@ public:
 
     /** @brief Creates an input device with the given properties. */
     static std::shared_ptr<CZInputDevice> Make(CZBitset<Capability> caps = 0, const std::string &name = "Unknown",
-        UInt32 vendorId = 0, UInt32 productId = 0,  NativeHandleType nativeHandleType = NativeHandleType::None, NativeHandle nativeHandle = {}) noexcept
-    {
-        return std::shared_ptr<CZInputDevice>(new CZInputDevice(caps, name, vendorId, productId, nativeHandleType, nativeHandle));
-    }
+        UInt32 vendorId = 0, UInt32 productId = 0,  NativeHandleType nativeHandleType = NativeHandleType::None, NativeHandle nativeHandle = {}) noexcept;
+
+    ~CZInputDevice() noexcept;
 
     /**
      * @brief Checks if the device has the given capability
@@ -131,9 +130,10 @@ public:
     /** @brief The buttons, rings, strips and dials of a @ref TabletPad, `nullptr` for other devices. */
     std::shared_ptr<const CZTabletPadInfo> padInfo;
 
+    // New members go here, last: the others are read directly by the users of the library
+
 private:
-    CZInputDevice(CZBitset<Capability> caps, const std::string &name, UInt32 vendorId, UInt32 productId, NativeHandleType nativeHandleType, NativeHandle nativeHandle) noexcept :
-        caps(caps), name(name), productId(productId), vendorId(vendorId), nativeHandle(nativeHandle), nativeHandleType(nativeHandleType) {}
+    CZInputDevice(CZBitset<Capability> caps, const std::string &name, UInt32 vendorId, UInt32 productId, NativeHandleType nativeHandleType, NativeHandle nativeHandle) noexcept;
 };
 
 

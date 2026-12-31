@@ -34,26 +34,26 @@ public:
      * Does not take ownership of @p fd. Returns `nullptr` on failure.
      *
      * @param fd File descriptor of the keymap string, mapped read-only.
-     * @param size Size of the keymap string in bytes.
+     * @param size Size of the keymap string in bytes, with or without its null terminator.
      */
     static std::shared_ptr<CZKeymap> MakeClient(int fd, size_t size) noexcept; // Does not take ownership
 
     /** @brief Whether the keymap was created with MakeClient(). */
-    bool isClient() const noexcept { return m_isClient; }
+    bool isClient() const noexcept;
     ~CZKeymap() noexcept;
 
     /** @brief Keycodes currently pressed, as tracked by feed(). */
-    const std::unordered_set<UInt32> &pressedKeys() const noexcept { return m_pressedKeys; }
+    const std::unordered_set<UInt32> &pressedKeys() const noexcept;
 
     // These always exist
     /** @brief The XKB context (never `nullptr`). */
-    xkb_context *context() const noexcept { return m_context; }
+    xkb_context *context() const noexcept;
 
     /** @brief The XKB keymap (never `nullptr`). */
-    xkb_keymap *keymap() const noexcept { return m_keymap; }
+    xkb_keymap *keymap() const noexcept;
 
     /** @brief The XKB state (never `nullptr`). */
-    xkb_state *state() const noexcept { return m_state; }
+    xkb_state *state() const noexcept;
 
     /** @brief Whether a Control key is held (depressed, not latched or locked). */
     bool ctrl() const noexcept;
@@ -82,7 +82,7 @@ public:
     UInt32 baseKeysym(UInt32 code) const noexcept;
 
     /** @brief Current modifiers state, updated by feed() and updateModifiers(). */
-    const CZKeyModifiers &modifiers() const noexcept { return m_modifiers; }
+    const CZKeyModifiers &modifiers() const noexcept;
 
     /**
      * @brief Updates the XKB state and modifiers with values sent by the server.
@@ -92,10 +92,10 @@ public:
     void updateModifiers(UInt32 depressed, UInt32 latched, UInt32 locked, UInt32 group) noexcept;
 
     /** @brief The compose table, or `nullptr` if it could not be loaded. */
-    xkb_compose_table *composeTable() const noexcept { return m_composeTable; }
+    xkb_compose_table *composeTable() const noexcept;
 
     /** @brief The compose state, or `nullptr` if there is no compose table. */
-    xkb_compose_state *composeState() const noexcept { return m_composeState; }
+    xkb_compose_state *composeState() const noexcept;
 
     /** @brief Current compose status. Always `XKB_COMPOSE_NOTHING` if there is no compose state/table. */
     xkb_compose_status composeStatus() const noexcept;
@@ -117,25 +117,22 @@ public:
     void setRepeatInfo(Int32 delayMs, Int32 rateMs) noexcept;
 
     /** @brief Key repeat rate in milliseconds, 0 if repeat is disabled (default 32). */
-    Int32 repeatRateMs() const noexcept { return m_repeatRateMs; }
+    Int32 repeatRateMs() const noexcept;
 
     /** @brief Delay in milliseconds before a held key starts repeating (default 500). */
-    Int32 repeatDelayMs() const noexcept { return m_repeatDelayMs; }
+    Int32 repeatDelayMs() const noexcept;
 
     /** @brief Emitted when setRepeatInfo() changes the repeat delay or rate. */
     CZSignal<> onRepeatInfoChanged;
 
     /** @brief Read-only fd of the keymap string, to share with Wayland clients. Valid only if created with MakeServer(), -1 otherwise. */
-    int fd() const noexcept { return m_fd; }
+    int fd() const noexcept;
 
-    /** @brief Size in bytes of the keymap string in fd(). Valid only if created with MakeServer(), 0 otherwise. */
-    size_t size() const noexcept { return m_size; }
+    /** @brief Size in bytes of the keymap string in fd(), with its null terminator. Valid only if created with MakeServer(), 0 otherwise. */
+    size_t size() const noexcept;
 
 private:
-    CZKeymap(xkb_context *context, xkb_keymap *keymap, xkb_state *state, int fd, size_t size, bool isClient) noexcept :
-        m_context(context), m_keymap(keymap), m_state(state), m_fd(fd), m_size(size), m_isClient(isClient) {
-        loadComposeTable();
-    }
+    CZKeymap(xkb_context *context, xkb_keymap *keymap, xkb_state *state, int fd, size_t size, bool isClient) noexcept;
     void loadComposeTable(const char *locale = nullptr) noexcept;
     std::unordered_set<UInt32> m_pressedKeys;
     xkb_context *m_context;

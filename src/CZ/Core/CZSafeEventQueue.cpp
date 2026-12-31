@@ -15,7 +15,7 @@ void CZSafeEventQueue::dispatch() noexcept
 {
     auto core { CZCore::Get() };
 
-    if (core.use_count() == 1)
+    if (!core)
     {
         CZLog(CZError, CZLN, "Missing CZCore");
         m_queue = {};

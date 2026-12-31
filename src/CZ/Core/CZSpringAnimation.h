@@ -87,27 +87,27 @@ public:
     /**
      * @brief The current velocity.
      */
-    Float64 velocity() const noexcept { return v; }
+    Float64 velocity() const noexcept;
 
     /**
      * @brief The current starting value.
      */
-    Float64 from() const noexcept { return a; }
+    Float64 from() const noexcept;
 
     /**
      * @brief The current target value.
      */
-    Float64 to() const noexcept { return b; }
+    Float64 to() const noexcept;
 
     /**
      * @brief The current damping ratio.
      */
-    Float64 dampingRation() const noexcept { return m_dampingRatio; }
+    Float64 dampingRation() const noexcept;
 
     /**
      * @brief he current stiffness.
      */
-    Float64 stiffness() const noexcept { return k; }
+    Float64 stiffness() const noexcept;
 
     /**
      * @brief Sets a new target value for the animation.
@@ -118,13 +118,13 @@ public:
      *
      * @param value The new target 'to' value.
      */
-    void setTo(Float64 value) noexcept { b = value; }
+    void setTo(Float64 value) noexcept;
 
     /**
      * @brief Sets the animation's starting value.
      * @param value The new starting 'from' value.
      */
-    void setFrom(Float64 value) noexcept { a = value; }
+    void setFrom(Float64 value) noexcept;
 
     /**
      * @brief Directly sets the current animated value.
@@ -134,13 +134,13 @@ public:
      *
      * @param value The new current value.
      */
-    void setValue(Float64 value) noexcept { m_value = value; }
+    void setValue(Float64 value) noexcept;
 
     /**
      * @brief Sets the damping ratio for the spring.
      * @param ratio The new damping ratio.
      */
-    void setDampingRatio(Float64 ratio) noexcept { m_dampingRatio = ratio; }
+    void setDampingRatio(Float64 ratio) noexcept;
 
     /**
      * @brief Sets the stiffness for the spring.
@@ -157,7 +157,9 @@ public:
      *
      * @param vel The new velocity.
      */
-    void setVelocity(Float64 vel) noexcept { v = vel; }
+    void setVelocity(Float64 vel) noexcept;
+
+    ~CZSpringAnimation() noexcept;
 
 protected:
     /** @brief Resets the value to the `from` point. */
@@ -167,15 +169,8 @@ protected:
     void advance() noexcept override;
 
 private:
-    Float64 v, k, b, a;
-    Float64 m_naturalFreq, m_dampingRatio;
-    std::chrono::steady_clock::time_point m_lastTime; // Last advance()
-
-    bool isAtRest() const noexcept;
-    void computeNextState(Float64 dt) noexcept;
-    void computeUnderdamped(Float64 delta, Float64 dt) noexcept;
-    void computeCriticallyDamped(Float64 delta, Float64 dt) noexcept;
-    void computeOverdamped(Float64 delta, Float64 dt) noexcept;
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 
 #endif // CZ_CZSPRINGANIMATION_H

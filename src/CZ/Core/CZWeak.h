@@ -4,14 +4,37 @@
 #include <CZ/Core/CZLockGuard.h>
 #include <CZ/Core/Cuarzo.h>
 #include <functional>
+#include <type_traits>
 #include <vector>
 
 /// @cond INTERNAL
-class CZ::CZWeakUtils
+// What doesn't depend on T, so that CZObject can use any CZWeak. Part of the ABI, must not change
+class CZ::CZWeakBase
 {
-public:
-    static std::vector<void *> &objectRefs(const CZObject *object) noexcept;
-    static bool isObjectDestroyed(const CZObject *object) noexcept;
+protected:
+    CZWeakBase() noexcept = default;
+    ~CZWeakBase() noexcept
+    {
+        if (m_ptr)
+            unlink();
+        if (m_onDestroy)
+            setOnDestroy(nullptr);
+    }
+    CZWeakBase(const CZWeakBase &) = delete;
+    CZWeakBase &operator=(const CZWeakBase &) = delete;
+    void link(void *ptr, const CZObject *object) noexcept; // ptr: the same object, as a T*
+    void link(const CZWeakBase &other) noexcept;
+    void unlink() noexcept;
+    UInt64 refsCount() const noexcept;
+    void setOnDestroy(std::function<void(void*)> &&callback) noexcept;
+    void *m_ptr { nullptr }; // Always a T*
+private:
+    friend class CZObject;
+    const CZObject *object() const noexcept;
+    void objectDestroyed() noexcept;
+    UInt32 m_index { 0 };  // In CZObject::m_weakRefs
+    Int32 m_offset { 0 };  // From the T to its CZObject, not 0 if T has other bases before it
+    std::function<void(void*)> *m_onDestroy { nullptr };
 };
 /// @endcond
 
@@ -25,7 +48,7 @@ public:
  * When the object being referenced is destroyed, an optional on destroy callback event is emitted, and get() returns `nullptr`.
  */
 template <class T>
-class CZ::CZWeak
+class CZ::CZWeak : private CZ::CZWeakBase
 {
 public:
 
@@ -49,27 +72,22 @@ public:
         static_assert(std::is_base_of<CZObject, T>::value, "CZWeak template error: T must be a subclass of CZObject.");
 
         if (object)
-            pushBackTo(object);
+            link(toVoid(object), static_cast<const CZObject*>(object));
     }
 
     /**
      * @brief Destructor, removes the CZWeak from the CZObject references.
      */
-    ~CZWeak() noexcept
-    {
-        clear();
-        if (m_onDestroyCallback)
-            delete m_onDestroyCallback;
-    }
+    ~CZWeak() noexcept = default;
 
     /**
      * @brief Copy constructor, assigns the CZObject of another CZWeak.
      *
      * @param other The CZWeak object to copy from.
      */
-    CZWeak(const CZWeak<T> &other) noexcept
+    CZWeak(const CZWeak<T> &other) noexcept : CZWeakBase()
     {
-        copy(other);
+        link(other);
     }
 
     /**
@@ -80,13 +98,13 @@ public:
      */
     CZWeak<T> &operator=(const CZWeak<T> &other) noexcept
     {
-        copy(other);
+        link(other);
         return *this;
     }
 
     /// Ordering operator (CZWeak vs CZWeak)
     bool operator<(const CZWeak<T>& other) const noexcept {
-        return m_object < other.m_object;
+        return m_ptr < other.m_ptr;
     }
 
     /**
@@ -96,7 +114,7 @@ public:
      */
     T *get() const noexcept
     {
-        return m_object;
+        return static_cast<T*>(m_ptr);
     }
 
     /**
@@ -108,7 +126,7 @@ public:
      */
     operator T*() const noexcept
     {
-        return m_object;
+        return static_cast<T*>(m_ptr);
     }
 
     /**
@@ -120,7 +138,7 @@ public:
      */
     T* operator->() const noexcept
     {
-        return m_object;
+        return static_cast<T*>(m_ptr);
     }
 
     /**
@@ -130,13 +148,7 @@ public:
      */
     UInt64 count() const noexcept
     {
-        if (m_object)
-        {
-            const auto &refs = (std::vector<CZWeak<T>*>&)CZWeakUtils::objectRefs((const CZObject*)m_object);
-            return refs.size();
-        }
-
-        return 0;
+        return refsCount();
     }
 
     /**
@@ -148,10 +160,10 @@ public:
     {
         static_assert(std::is_base_of<CZObject, T>::value, "CZWeak template error: Type must be a subclass of CZObject.");
 
-        clear();
-
         if (object)
-            pushBackTo(object);
+            link(toVoid(object), static_cast<const CZObject*>(object));
+        else
+            unlink();
     }
 
     /**
@@ -163,53 +175,14 @@ public:
      */
     void setOnDestroyCallback(const OnDestroyCallback &callback) noexcept
     {
-        if (m_onDestroyCallback)
-        {
-            delete m_onDestroyCallback;
-            m_onDestroyCallback = nullptr;
-        }
-
         if (callback)
-            m_onDestroyCallback = new OnDestroyCallback(callback);
+            setOnDestroy([callback](void *object) { callback(static_cast<T*>(object)); });
+        else
+            setOnDestroy(nullptr);
     }
 
 private:
-    friend class CZObject;
-
-    void copy(const CZWeak<T> &other) noexcept
-    {
-        clear();
-
-        if (other.m_object)
-            pushBackTo(other.m_object);
-    }
-
-    void clear() noexcept
-    {
-        if (m_object)
-        {
-            auto &refs = (std::vector<CZWeak<T>*>&)CZWeakUtils::objectRefs((const CZObject*)m_object);
-            refs.back()->m_index = m_index;
-            refs[m_index] = refs.back();
-            refs.pop_back();
-            m_object = nullptr;
-        }
-    }
-
-    void pushBackTo(T *object) noexcept
-    {
-        if (CZWeakUtils::isObjectDestroyed((const CZObject*)object))
-            return;
-
-        m_object = object;
-        auto &refs = (std::vector<CZWeak<T>*>&)CZWeakUtils::objectRefs((const CZObject*)m_object);
-        refs.push_back(this);
-        m_index = refs.size() - 1;
-    }
-
-    T *m_object { nullptr };
-    UInt64 m_index { 0 };
-    OnDestroyCallback *m_onDestroyCallback { nullptr };
+    static void *toVoid(T *object) noexcept { return const_cast<void*>(static_cast<const void*>(object)); }
 };
 
 namespace std // Hash specialization

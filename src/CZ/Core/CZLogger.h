@@ -8,6 +8,7 @@
 #include <memory>
 #include <source_location>
 #include <string>
+#include <string_view>
 #include <array>
 /** @brief Source location of the call site, to pass to CZLogger::operator()() so the file and line are printed. */
 #define CZLN std::source_location::current()
@@ -54,82 +55,48 @@ public:
      */
     CZLogger(const std::string &ns = "", const char *env = nullptr) noexcept;
 
+    /** @brief Copies share the level. There is no move, a logger always can be used. */
+    CZLogger(const CZLogger &) noexcept = default;
+    CZLogger &operator=(const CZLogger &) noexcept = default;
+
     /** @brief Namespace printed before each message. */
-    const std::string &ns() const noexcept { return m_ns; }
+    const std::string &ns() const noexcept;
 
     /** @brief Context prefix of the messages (see newWithContext()). */
-    const std::string &ctx() const noexcept { return m_ctx; }
+    const std::string &ctx() const noexcept;
 
     /** @brief Current log level. */
     CZLogLevel level() const noexcept { return *m_lvl; }
 
     /** @brief Sets the log level (clamped to the valid range), shared with loggers created by newWithContext(). */
-    void setLevel(CZLogLevel level) const noexcept
-    {
-        *m_lvl = std::clamp<CZLogLevel>(level, CZSilent, CZTrace);
-    }
+    void setLevel(CZLogLevel level) const noexcept;
 
     /// Creates a new logger with this context + the appended context (the level is shared)
-    [[nodiscard]] CZLogger newWithContext(const std::string &context) const noexcept
-    {
-        CZLogger newLogger(*this);
-        newLogger.m_ctx += "[" + context + "] ";
-        return newLogger;
-    }
+    [[nodiscard]] CZLogger newWithContext(const std::string &context) const noexcept;
 
     /** @brief Logs a message formatted with `std::format` if @p level is enabled. */
     template<typename... Args>
     void operator()(CZLogLevel level, std::format_string<Args...> fmt, Args&&... args) const
     {
-        if (level > *m_lvl)
-            return;
-
-        if (level < CZWarning)
-            std::cerr << LogLevelColor[level] << m_ns << " " << LogLevelString[level] << "\033[0m: " << m_ctx << std::format(fmt, std::forward<Args>(args)...) << "\n";
-        else if (level <= CZTrace)
-            std::cout << LogLevelColor[level] << m_ns << " " << LogLevelString[level] << "\033[0m: " << m_ctx << std::format(fmt, std::forward<Args>(args)...) << "\n";
+        if (level <= *m_lvl)
+            print(level, std::format(fmt, std::forward<Args>(args)...), nullptr);
     }
 
     /** @brief Logs a message followed by the @p source location (usually CZLN) if @p level is enabled. */
     template<typename... Args>
     void operator()(CZLogLevel level, std::source_location source, std::format_string<Args...> fmt, Args&&... args) const
     {
-        if (level > *m_lvl)
-            return;
-
-        if (level < CZWarning)
-            std::cerr << LogLevelColor[level] << m_ns << " " << LogLevelString[level] << "\033[0m: " << m_ctx << std::format(fmt, std::forward<Args>(args)...) << " "
-                      << source.file_name() << "(" << source.line() << ":" << source.column() << ")\n";
-        else if (level <= CZTrace)
-            std::cout << LogLevelColor[level] << m_ns << " " << LogLevelString[level] << "\033[0m: " << m_ctx << std::format(fmt, std::forward<Args>(args)...) << " "
-                      << source.file_name() << "(" << source.line() << ":" << source.column() << ")\n";
+        if (level <= *m_lvl)
+            print(level, std::format(fmt, std::forward<Args>(args)...), &source);
     }
 
 private:
-    static inline constexpr std::array<std::string_view, 7> LogLevelString
-    {
-        "Silent",
-        "Fatal",
-        "Error",
-        "Warning",
-        "Info",
-        "Debug",
-        "Trace"
-    };
+    class Imp;
+    void print(CZLogLevel level, std::string_view message, const std::source_location *source) const;
 
-    static inline constexpr std::array<std::string_view, 7> LogLevelColor
-    {
-        "",
-        "\033[91m", // Fatal   - Bright Red
-        "\033[31m", // Error   - Red
-        "\033[33m", // Warning - Yellow
-        "\033[32m", // Info    - Green
-        "\033[36m", // Debug   - Cyan
-        "\033[37m"  // Trace   - Light Gray
-    };
-    std::shared_ptr<CZLogLevel> m_lvl { new CZLogLevel(CZError) }; // Errors (and fatal ones) only by default
-    std::string m_ns;
-    std::string m_ctx;
+    // Out of Imp: disabled messages cost only this check, inlined where they are logged. Part of the ABI
+    std::shared_ptr<CZLogLevel> m_lvl;
+    std::shared_ptr<const Imp> m_imp; // Never changes, so copies share it
 };
 
 #endif // CZLOGGER_H

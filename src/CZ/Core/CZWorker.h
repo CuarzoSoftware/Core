@@ -2,14 +2,9 @@
 #define CZ_CZWORKER_H
 
 #include <CZ/Core/CZObject.h>
-#include <condition_variable>
-#include <deque>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <string>
-#include <thread>
-#include <vector>
 
 /**
  * @brief Runs blocking work (reading files, decoding...) off the main thread.
@@ -65,7 +60,7 @@ public:
     };
 
     /// Doesn't start the thread (see run()). A CZCore must exist.
-    CZWorker() noexcept : CZWorker(Options {}) {}
+    CZWorker() noexcept;
     explicit CZWorker(Options options) noexcept;
     ~CZWorker() noexcept;
 
@@ -96,28 +91,8 @@ public:
     bool threadRunning() const noexcept;
 
 private:
-    struct Pending
-    {
-        UInt64 id;
-        Job job;
-    };
-
-    bool startThreadLocked() noexcept;
-    void loop() noexcept;
-    void dispatch() noexcept;
-
-    Options m_options;
-    mutable std::mutex m_mutex; // Never held while running a job or a completion
-    std::condition_variable m_cv;
-    std::deque<Pending> m_jobs;
-    std::vector<Completion> m_done;
-    std::vector<std::thread> m_ended; // Returning or returned, to be joined
-    std::thread m_thread;
-    bool m_running { false }; // The thread takes jobs
-    bool m_quit { false };
-    UInt64 m_lastId { 0 };
-    std::shared_ptr<CZEventSource> m_wake; // eventfd: completions ready
-    std::shared_ptr<bool> m_alive { std::make_shared<bool>(true) }; // Main thread only
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 
 #endif // CZ_CZWORKER_H

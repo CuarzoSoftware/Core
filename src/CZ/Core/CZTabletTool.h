@@ -69,10 +69,9 @@ public:
 
     /** @brief Creates a tool with the given properties. */
     static std::shared_ptr<CZTabletTool> Make(Type type = Pen, CZBitset<Capability> caps = 0, UInt64 serial = 0, UInt64 hardwareId = 0,
-        NativeHandleType nativeHandleType = NativeHandleType::None, NativeHandle nativeHandle = {}) noexcept
-    {
-        return std::shared_ptr<CZTabletTool>(new CZTabletTool(type, caps, serial, hardwareId, nativeHandleType, nativeHandle));
-    }
+        NativeHandleType nativeHandleType = NativeHandleType::None, NativeHandle nativeHandle = {}) noexcept;
+
+    ~CZTabletTool() noexcept;
 
     /** @brief What kind of tool it is. */
     Type type;
@@ -96,9 +95,10 @@ public:
     /** @brief Which member of @ref nativeHandle is valid. */
     NativeHandleType nativeHandleType;
 
+    // New members go here, last: the others are read directly by the users of the library
+
 private:
-    CZTabletTool(Type type, CZBitset<Capability> caps, UInt64 serial, UInt64 hardwareId, NativeHandleType nativeHandleType, NativeHandle nativeHandle) noexcept :
-        type(type), caps(caps), serial(serial), hardwareId(hardwareId), nativeHandle(nativeHandle), nativeHandleType(nativeHandleType) {}
+    CZTabletTool(Type type, CZBitset<Capability> caps, UInt64 serial, UInt64 hardwareId, NativeHandleType nativeHandleType, NativeHandle nativeHandle) noexcept;
 };
 
 #endif // CZ_CZTABLETTOOL_H

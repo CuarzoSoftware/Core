@@ -40,20 +40,16 @@ public:
     ~CZEventSource() noexcept;
 
     /** @brief The monitored file descriptor. */
-    int fd() const noexcept { return m_fd; };
+    int fd() const noexcept;
 
     /** @brief The monitored epoll events. */
-    UInt32 events() const noexcept { return m_event.events; };
+    UInt32 events() const noexcept;
 
     /** @brief Changes the monitored epoll events. */
     void setEvents(UInt32 events) noexcept;
 private:
     friend class CZCore;
-    CZEventSource(int fd, UInt32 events, CZOwn own, const Callback &callback) noexcept : m_callback(callback), m_fd(fd), m_own(own)
-    {
-        m_event.events = events;
-        m_event.data.ptr = this;
-    }
+    CZEventSource(int fd, UInt32 events, CZOwn own, const Callback &callback) noexcept;
     std::weak_ptr<CZEventSource> m_self;
     Callback m_callback;
     epoll_event m_event;

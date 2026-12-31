@@ -9,7 +9,7 @@ std::shared_ptr<CZBooleanEventSource> CZBooleanEventSource::Make(bool enabled, c
 {
     auto core { CZCore::Get() };
 
-    if (core.use_count() == 1)
+    if (!core)
     {
         CZLog(CZError, CZLN, "Missing CZCore");
         return {};
@@ -43,17 +43,27 @@ std::shared_ptr<CZBooleanEventSource> CZBooleanEventSource::Make(bool enabled, c
 
 void CZBooleanEventSource::setState(bool enabled) noexcept
 {
-    if (m_state == enabled)
-        return;
-
-    m_state = enabled;
-
-    if (m_state)
-        eventfd_write(m_source->fd(), 1);
-    else
+    if (enabled)
     {
+        if (!m_state.exchange(true))
+            eventfd_write(m_source->fd(), 1);
+    }
+    else if (m_state)
+    {
+        /* Read before changing the state. The other way around, another thread could enable it in between:
+         * the read would take its write too, leaving it enabled but never waking up the loop again. */
         eventfd_t value;
         eventfd_read(m_source->fd(), &value);
+        m_state.exchange(false);
     }
 }
 
+bool CZBooleanEventSource::state() const noexcept
+{
+    return m_state;
+}
+
+CZBooleanEventSource::CZBooleanEventSource(bool enabled, const Callback &callback) noexcept :
+    m_callback(callback), m_state(enabled) {}
+
+CZBooleanEventSource::~CZBooleanEventSource() noexcept = default;

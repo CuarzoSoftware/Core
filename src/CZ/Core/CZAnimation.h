@@ -5,6 +5,7 @@
 #include <CZ/Core/CZSignal.h>
 #include <chrono>
 #include <functional>
+#include <memory>
 
 /**
  * @brief Base class for animations.
@@ -43,12 +44,12 @@ public:
      *
      * @note The range depends on the specific animation type.
      */
-    Float64 value() const noexcept { return m_value; }
+    Float64 value() const noexcept;
 
     /**
      * @brief Returns whether the animation is currently running.
      */
-    bool isRunning() const noexcept { return m_isRunning; }
+    bool isRunning() const noexcept;
 
     /**
      * @brief Starts the animation.
@@ -82,7 +83,7 @@ public:
      *
      * @note This value is updated when `start()` is called.
      */
-    std::chrono::steady_clock::time_point startTime() const noexcept { return m_startTime; }
+    std::chrono::steady_clock::time_point startTime() const noexcept;
 
 protected:
     /**
@@ -92,28 +93,26 @@ protected:
      */
     CZAnimation(Callback onUpdate, Callback onFinish, bool oneshot) noexcept;
 
-    /** @brief Called by start() and reset() to bring @ref m_value back to its initial state. */
+    /** @brief Called by start() and reset() to bring the value back to its initial state (see setValue()). */
     virtual void onStart() noexcept = 0;
 
     /**
      * @brief Advances the animation state for the current frame.
      *
-     * Called by CZCore on each step while running. Implementations update @ref m_value and set
-     * @ref m_isRunning to `false` when the animation has finished.
+     * Called by CZCore on each step while running. Implementations call setValue(), and finish() once
+     * the animation has finished.
      */
     virtual void advance() noexcept = 0;
 
-    /** @brief Current value, returned by value(). */
-    Float64 m_value { 0.0 };
+    /** @brief Sets the current value, returned by value(). */
+    void setValue(Float64 value) noexcept;
 
-    /** @brief Running state, returned by isRunning(). */
-    bool m_isRunning { false };
+    /** @brief Call it from advance() when the animation has finished: isRunning() is `false` since then, and onFinish is emitted next. */
+    void finish() noexcept;
 private:
     friend class CZCore;
-    std::chrono::steady_clock::time_point m_startTime;
-    bool m_processed { false };
-    bool m_pendingDestroy { false };
-    bool m_oneshot { false };
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 
 #endif // CZ_CZANIMATION_H

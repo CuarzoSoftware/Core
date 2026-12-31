@@ -96,6 +96,9 @@ public:
     /** @brief Destroys all subscribed listeners. */
     ~CZSignalBase() noexcept
     {
+        for (auto *e { emission }; e; e = e->outer)
+            e->signalDestroyed = true;
+
         while (!listeners.empty())
             delete listeners.back();
     }
@@ -103,8 +106,32 @@ protected:
     /// @cond INTERNAL
     CZSignalBase() noexcept = default;
     friend class CZListener;
+
+    // Everything here is compiled into the users of the library: part of the ABI, must not change
+
+    // An ongoing notify(), in its stack. A callback may notify the same signal again: outer is the previous one
+    struct Emission
+    {
+        explicit Emission(CZSignalBase &signal) noexcept;
+        ~Emission() noexcept { if (!signalDestroyed) signal.emission = outer; }
+        CZ_DISABLE_COPY(Emission)
+
+        CZSignalBase &signal;
+        Emission *outer;
+        bool listenersChanged { false };
+        bool signalDestroyed { false };
+    };
+
     std::vector<CZListener*> listeners;
-    bool changed { true };
+    Emission *emission { nullptr };
+
+    // The ongoing emissions must not go on with their iterators
+    void listenersChanged() noexcept
+    {
+        for (auto *e { emission }; e; e = e->outer)
+            e->listenersChanged = true;
+    }
+
     void setNotified(CZListener &listener, bool state) noexcept
     {
         listener.notified = state;

@@ -48,13 +48,7 @@ public:
      *
      * @param durationMs The duration of the animation in milliseconds.
      */
-    void setDuration(UInt32 durationMs) noexcept
-    {
-        if (isRunning())
-            return;
-
-        m_duration = durationMs;
-    }
+    void setDuration(UInt32 durationMs) noexcept;
 
     /**
      * @brief Returns the duration of the animation in milliseconds.
@@ -63,7 +57,9 @@ public:
      *
      * @return The duration of the animation in milliseconds.
      */
-    UInt32 duration() const noexcept { return m_duration; }
+    UInt32 duration() const noexcept;
+
+    ~CZLinearAnimation() noexcept;
 
 protected:
     /** @brief Constructor used by OneShot(); @p oneshot makes the animation delete itself when it finishes. */
@@ -76,6 +72,7 @@ protected:
     void advance() noexcept override;
 
 private:
-    Int64 m_duration;
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 #endif // CZ_CZLINEARANIMATION_H

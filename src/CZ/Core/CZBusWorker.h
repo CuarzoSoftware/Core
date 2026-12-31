@@ -2,13 +2,8 @@
 #define CZBUSWORKER_H
 
 #include <CZ/Core/CZObject.h>
-#include <condition_variable>
-#include <deque>
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <thread>
-#include <vector>
 
 struct sd_bus;
 
@@ -61,18 +56,8 @@ public:
     void run(Job job) noexcept;
 
 private:
-    void loop() noexcept;
-    void dispatch() noexcept;
-
-    Bus m_bus;
-    UInt32 m_timeoutMs;
-    std::mutex m_mutex;
-    std::condition_variable m_cv;
-    std::deque<Job> m_jobs;
-    std::vector<std::function<void()>> m_done;
-    bool m_quit { false };
-    std::shared_ptr<CZEventSource> m_wake; // eventfd: completions ready
-    std::thread m_thread;
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 
 #endif // CZBUSWORKER_H

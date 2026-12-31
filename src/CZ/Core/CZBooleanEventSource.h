@@ -2,6 +2,7 @@
 #define CZ_CZBOOLEANEVENTSOURCE_H
 
 #include <CZ/Core/CZEventSource.h>
+#include <atomic>
 #include <memory>
 
 /**
@@ -34,19 +35,22 @@ public:
     /**
      * @brief Gets the current state of the event source.
      */
-    bool state() const noexcept { return m_state; };
+    bool state() const noexcept;
 
     /**
      * @brief Sets the state of the event source.
+     *
+     * It can be enabled from any thread.
      */
     void setState(bool enabled) noexcept;
 
+    ~CZBooleanEventSource() noexcept;
+
 private:
-    CZBooleanEventSource(bool enabled, const Callback &callback) noexcept :
-        m_callback(callback), m_state(enabled) {}
+    CZBooleanEventSource(bool enabled, const Callback &callback) noexcept;
     std::shared_ptr<CZEventSource> m_source;
     Callback m_callback { nullptr };
-    bool m_state;
+    std::atomic<bool> m_state;
 };
 
 #endif // CZ_CZBOOLEANEVENTSOURCE_H

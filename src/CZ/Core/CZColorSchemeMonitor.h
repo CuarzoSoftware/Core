@@ -33,10 +33,10 @@ public:
     ~CZColorSchemeMonitor() noexcept;
 
     /// The current preference (Light or Dark).
-    CZColorScheme colorScheme() const noexcept { return m_colorScheme; }
+    CZColorScheme colorScheme() const noexcept;
 
     /// Whether it was read already (else colorScheme() is just the default).
-    bool known() const noexcept { return m_known; }
+    bool known() const noexcept;
 
     /// Emitted when the preference changes.
     CZSignal<CZColorScheme> onChanged;

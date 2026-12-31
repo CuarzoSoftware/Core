@@ -1,7 +1,8 @@
 #include <CZ/Core/CZLog.h>
-#include <CZ/Core/CZCore.h>
-#include <CZ/Core/CZTimer.h>
-#include <CZ/Core/CZAnimation.h>
+#include <CZ/Core/Private/CZAnimationPrivate.h>
+#include <CZ/Core/Private/CZCorePrivate.h>
+#include <CZ/Core/Private/CZObjectPrivate.h>
+#include <CZ/Core/Private/CZTimerPrivate.h>
 #include <CZ/Core/CZLockGuard.h>
 #include <CZ/Core/CZKeymap.h>
 #include <CZ/Core/CZBus.h>
@@ -35,7 +36,7 @@ std::shared_ptr<CZCore> CZCore::Get() noexcept
 
 void CZCore::unlockLoop() noexcept
 {
-    m_loopUnlocker->setState(true);
+    m_imp->loopUnlocker->setState(true);
 }
 
 int CZCore::dispatch(int msTimeout) noexcept
@@ -44,24 +45,20 @@ int CZCore::dispatch(int msTimeout) noexcept
 
     if (msTimeout <= -1)
         msTimeout = -1;
-    else if (msTimeout > 0)
-    {
-        if (auto bus = CZBus::GetUser())
-        {
-            auto timeout { bus->timeoutMS() };
-            if (timeout != -1)
-                msTimeout = std::min(timeout, msTimeout);
-        }
 
-        if (auto bus = CZBus::GetSystem())
-        {
-            auto timeout { bus->timeoutMS() };
-            if (timeout != -1)
-                msTimeout = std::min(timeout, msTimeout);
-        }
+    // D-Bus calls without a reply expire even if nothing else wakes us up
+    for (const auto &bus : { CZBus::GetUser(), CZBus::GetSystem() })
+    {
+        if (!bus)
+            continue;
+
+        const int timeout { bus->timeoutMS() };
+
+        if (timeout != -1)
+            msTimeout = msTimeout == -1 ? timeout : std::min(timeout, msTimeout);
     }
 
-    const auto ret { epoll_wait(m_epollFd, m_epollEvents.data(), m_epollEvents.size(), msTimeout) };
+    const auto ret { epoll_wait(m_imp->epollFd, m_imp->epollEvents.data(), m_imp->epollEvents.size(), msTimeout) };
 
     if (ret == -1)
         return ret;
@@ -70,15 +67,15 @@ int CZCore::dispatch(int msTimeout) noexcept
 
     for (int i = 0; i < ret; i++)
     {
-        source = static_cast<CZEventSource*>(m_epollEvents[i].data.ptr);
+        source = static_cast<CZEventSource*>(m_imp->epollEvents[i].data.ptr);
 
         if (!source->m_callback || source->m_self.use_count() == 1)
             continue;
 
-        source->m_callback(source->fd(), m_epollEvents[i].events, source);
+        source->m_callback(source->fd(), m_imp->epollEvents[i].events, source);
     }
 
-    CZSafeEventQueue tmp { std::move(m_eventQueue) };
+    CZSafeEventQueue tmp { std::move(m_imp->eventQueue) };
     tmp.dispatch();
 
     // Messages a blocking D-Bus call left queued (nothing would wake us up for them).
@@ -101,9 +98,22 @@ bool CZCore::sendEvent(const CZEvent &event, CZObject &object) noexcept
         return true;
     }
 
-    for (CZObject *filter : object.m_installedEventFilters)
-        if (filter->eventFilter(event, object))
-            return true;
+    if (object.m_objectImp && !object.m_objectImp->installedEventFilters.empty())
+    {
+        // Filters may remove or destroy filters (themselves too), or the target
+        const std::vector<CZWeak<CZObject>> filters { object.m_objectImp->installedEventFilters.begin(), object.m_objectImp->installedEventFilters.end() };
+        const CZWeak<CZObject> target { &object };
+        const bool alive { target.get() != nullptr }; // Else it's being destroyed already
+
+        for (const auto &filter : filters)
+        {
+            if (!filter || !filter->m_objectImp->eventFilterSubscriptions.contains(&object))
+                continue;
+
+            if (filter->eventFilter(event, object) || (alive && !target))
+                return true;
+        }
+    }
 
     return object.event(event);
 }
@@ -112,38 +122,38 @@ void CZCore::postEvent(std::shared_ptr<CZEvent> event, CZObject &object) noexcep
 {
     if (!event) return;
     unlockLoop();
-    m_eventQueue.addEvent(event, object);
+    m_imp->eventQueue.addEvent(event, object);
 }
 
 void CZCore::dispatchPostedEvents() noexcept
 {
     // Bounded: handlers that always post again go on in the next iteration
-    for (int round = 0; round < 8 && !m_eventQueue.empty(); round++)
+    for (int round = 0; round < 8 && !m_imp->eventQueue.empty(); round++)
     {
-        CZSafeEventQueue tmp { std::move(m_eventQueue) };
+        CZSafeEventQueue tmp { std::move(m_imp->eventQueue) };
         tmp.dispatch();
     }
 }
 
-CZCore::CZCore() noexcept
+CZCore::CZCore() noexcept : m_imp(std::make_unique<Imp>())
 {
     CZLog(CZInfo, CZLN, "CZCore created");
 
-    m_epollFd = epoll_create1(EPOLL_CLOEXEC);
+    m_imp->epollFd = epoll_create1(EPOLL_CLOEXEC);
 }
 
 CZCore::~CZCore() noexcept
 {
     std::vector<CZTimer*> oneshotTimers;
-    oneshotTimers.reserve(m_timers.size());
+    oneshotTimers.reserve(m_imp->timers.size());
 
-    for (size_t i = 0; i < m_timers.size();)
+    for (size_t i = 0; i < m_imp->timers.size();)
     {
-        if (m_timers[i]->m_oneShoot)
+        if (m_imp->timers[i]->m_imp->oneShoot)
         {
-            oneshotTimers.emplace_back(m_timers[i]);
-            m_timers[i] = m_timers.back();
-            m_timers.pop_back();
+            oneshotTimers.emplace_back(m_imp->timers[i]);
+            m_imp->timers[i] = m_imp->timers.back();
+            m_imp->timers.pop_back();
             continue;
         }
         else
@@ -158,21 +168,21 @@ CZCore::~CZCore() noexcept
 
     updateEventSources();
 
-    while (!m_currentEventSources.empty())
+    while (!m_imp->currentEventSources.empty())
     {
-        epoll_ctl(m_epollFd, EPOLL_CTL_DEL, m_currentEventSources.back()->fd(), NULL);
-        m_currentEventSources.pop_back();
+        epoll_ctl(m_imp->epollFd, EPOLL_CTL_DEL, m_imp->currentEventSources.back()->fd(), NULL);
+        m_imp->currentEventSources.pop_back();
     }
 
-    close(m_epollFd);
+    close(m_imp->epollFd);
 
     CZLog(CZInfo, CZLN, "CZCore destroyed");
 }
 
 bool CZCore::init() noexcept
 {
-    m_loopUnlocker = CZBooleanEventSource::Make(false, [this](auto) {
-        CZSafeEventQueue tmp { std::move(m_eventQueue) };
+    m_imp->loopUnlocker = CZBooleanEventSource::Make(false, [this](auto) {
+        CZSafeEventQueue tmp { std::move(m_imp->eventQueue) };
         tmp.dispatch();
     });
 
@@ -182,8 +192,8 @@ bool CZCore::init() noexcept
     if (!initKeymap())
         return false;
 
-    m_animationsTimer = std::make_unique<CZTimer>();
-    m_animationsTimer->setCallback([this](CZTimer*) {
+    m_imp->animationsTimer = std::make_unique<CZTimer>();
+    m_imp->animationsTimer->setCallback([this](CZTimer*) {
         updateAnimations();
     });
     return true;
@@ -225,7 +235,7 @@ bool CZCore::initTimersSource() noexcept
         return false;
     }
 
-    m_timersSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int, UInt32, auto) {
+    m_imp->timersSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int, UInt32, auto) {
         updateTimers();
     });
 
@@ -235,40 +245,40 @@ bool CZCore::initTimersSource() noexcept
 void CZCore::updateEventSources() noexcept
 {
     // If an event source use_count == 1 => the user destroyed it
-    for (size_t i = 0; i < m_currentEventSources.size();)
+    for (size_t i = 0; i < m_imp->currentEventSources.size();)
     {
-        if (m_currentEventSources[i].use_count() == 1)
+        if (m_imp->currentEventSources[i].use_count() == 1)
         {
-            CZLog(CZDebug, CZLN, "Event source destroyed fd: {}", m_currentEventSources[i]->fd());
+            CZLog(CZDebug, CZLN, "Event source destroyed fd: {}", m_imp->currentEventSources[i]->fd());
 
             /* If the fd was closed by its owner (CZOwn::Borrow) the kernel already removed it, and a source
              * created since may have the same number: deleting it would leave that one deaf. */
             const auto reused = [&](const std::vector<std::shared_ptr<CZEventSource>> &sources)
             {
                 for (const auto &source : sources)
-                    if (source != m_currentEventSources[i] && source->fd() == m_currentEventSources[i]->fd())
+                    if (source != m_imp->currentEventSources[i] && source->fd() == m_imp->currentEventSources[i]->fd())
                         return true;
                 return false;
             };
 
-            if (!reused(m_pendingEventSources) && !reused(m_currentEventSources))
-                epoll_ctl(m_epollFd, EPOLL_CTL_DEL, m_currentEventSources[i]->fd(), NULL);
+            if (!reused(m_imp->pendingEventSources) && !reused(m_imp->currentEventSources))
+                epoll_ctl(m_imp->epollFd, EPOLL_CTL_DEL, m_imp->currentEventSources[i]->fd(), NULL);
 
-            m_currentEventSources[i] = m_currentEventSources.back();
-            m_currentEventSources.pop_back();
+            m_imp->currentEventSources[i] = m_imp->currentEventSources.back();
+            m_imp->currentEventSources.pop_back();
         }
         else
             i++;
     }
 
     // Add pending sources
-    while (!m_pendingEventSources.empty())
+    while (!m_imp->pendingEventSources.empty())
     {
-        m_currentEventSources.emplace_back(m_pendingEventSources.back());
-        m_pendingEventSources.pop_back();
+        m_imp->currentEventSources.emplace_back(m_imp->pendingEventSources.back());
+        m_imp->pendingEventSources.pop_back();
     }
 
-    m_epollEvents.resize(m_currentEventSources.size());
+    m_imp->epollEvents.resize(m_imp->currentEventSources.size());
 }
 
 void CZCore::updateTimers() noexcept
@@ -280,49 +290,52 @@ void CZCore::updateTimers() noexcept
      * fails with EAGAIN — with a blocking fd this stalled the entire main loop until the next
      * expiration (e.g. freezing the compositor when a shortcut switched the output mode). */
     UInt64 expirations;
-    const auto bytesRead { read(m_timersSource->fd(), &expirations, sizeof(expirations)) };
+    const auto bytesRead { read(m_imp->timersSource->fd(), &expirations, sizeof(expirations)) };
     CZ_UNUSED(bytesRead);
 
     // Disarm
     constexpr itimerspec timeout { {0, 0}, {0, 0} };
-    timerfd_settime(m_timersSource->fd(), 0, &timeout, nullptr);
+    timerfd_settime(m_imp->timersSource->fd(), 0, &timeout, nullptr);
 
-    for (auto *timer : m_timers)
-        timer->m_processed = false;
+    for (auto *timer : m_imp->timers)
+        timer->m_imp->processed = false;
 
     Int64 elapsed;
 
 retry:
-    m_timersChanged = false;
+    m_imp->timersChanged = false;
 
-    for (CZTimer *t : m_timers)
+    for (CZTimer *t : m_imp->timers)
     {
-        if (t->m_processed)
+        if (t->m_imp->processed)
             continue;
 
-        t->m_processed = true;
+        t->m_imp->processed = true;
 
-        if (!t->m_running)
+        if (!t->m_imp->running)
             continue;
 
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                      std::chrono::steady_clock::now() - t->m_beginTime).count();
+                      std::chrono::steady_clock::now() - t->m_imp->beginTime).count();
 
         if (elapsed < t->timeoutMs())
             continue;
 
         CZWeak<CZTimer> ref { t };
-        t->m_running = false;
-        t->m_callback(t);
+        t->m_imp->running = false;
 
-        if (!ref || m_timersChanged)
-            goto retry;
+        if (t->m_imp->callback)
+            t->m_imp->callback(t);
 
-        if (t->m_oneShoot && !t->running())
+        // Even if the callback created or destroyed other timers
+        if (ref && t->m_imp->oneShoot && !t->running())
         {
             delete t;
             goto retry;
         }
+
+        if (!ref || m_imp->timersChanged)
+            goto retry;
     }
 
     scheduleTimer();
@@ -333,14 +346,14 @@ void CZCore::scheduleTimer() noexcept
     auto closest = std::chrono::steady_clock::time_point::max();
     bool foundOne = false;
 
-    for (CZTimer *t : m_timers)
+    for (CZTimer *t : m_imp->timers)
     {
         if (!t->running())
             continue;
 
         foundOne = true;
 
-        auto exp = t->m_beginTime + std::chrono::milliseconds(t->m_timeoutMs);
+        auto exp = t->m_imp->beginTime + std::chrono::milliseconds(t->m_imp->timeoutMs);
         if (exp < closest)
             closest = exp;
     }
@@ -349,7 +362,7 @@ void CZCore::scheduleTimer() noexcept
     {
         // optionally disarm timerfd
         itimerspec disarm{};
-        timerfd_settime(m_timersSource->fd(), 0, &disarm, nullptr);
+        timerfd_settime(m_imp->timersSource->fd(), 0, &disarm, nullptr);
         return;
     }
 
@@ -366,7 +379,7 @@ void CZCore::scheduleTimer() noexcept
             diff % std::chrono::seconds(1)
             ).count();
 
-    if (timerfd_settime(m_timersSource->fd(), 0, &timeout, nullptr) == -1)
+    if (timerfd_settime(m_imp->timersSource->fd(), 0, &timeout, nullptr) == -1)
     {
         CZLog(CZError, CZLN, "Failed to set timerfd");
         return;
@@ -377,24 +390,24 @@ void CZCore::updateAnimations() noexcept
 {
     bool anyRunning { false };
 
-    for (CZAnimation *a : m_animations)
-        a->m_processed = false;
+    for (CZAnimation *a : m_imp->animations)
+        a->m_imp->processed = false;
 
 retry:
-    m_animationsChanged = false;
+    m_imp->animationsChanged = false;
 
-    for (CZAnimation *a : m_animations)
+    for (CZAnimation *a : m_imp->animations)
     {
-        if (a->m_processed)
+        if (a->m_imp->processed)
             continue;
 
-        if (a->m_pendingDestroy)
+        if (a->m_imp->pendingDestroy)
         {
             delete a;
             goto retry;
         }
 
-        a->m_processed = true;
+        a->m_imp->processed = true;
 
         if (!a->isRunning())
             continue;
@@ -407,27 +420,35 @@ retry:
 
             a->onUpdate.notify(a);
 
-            if (m_animationsChanged)
+            if (m_imp->animationsChanged)
                 goto retry;
         }
         else
         {
+            CZWeak<CZAnimation> ref { a };
             a->pause();
 
             a->onFinish.notify(a);
 
-            if (m_animationsChanged)
+            // Now, there may not be another update
+            if (ref && a->m_imp->pendingDestroy && !a->isRunning())
+            {
+                delete a;
+                goto retry;
+            }
+
+            if (m_imp->animationsChanged)
                 goto retry;
         }
     }
 
-    if (anyRunning && m_animationInterval > 0)
-        m_animationsTimer->start(m_animationInterval);
+    if (anyRunning && m_imp->animationInterval > 0)
+        m_imp->animationsTimer->start(m_imp->animationInterval);
 }
 
 bool CZCore::hasRunningAnimations() const noexcept
 {
-    for (CZAnimation *a : m_animations)
+    for (CZAnimation *a : m_imp->animations)
         if (a->isRunning())
             return true;
     return false;
@@ -435,20 +456,45 @@ bool CZCore::hasRunningAnimations() const noexcept
 
 void CZCore::setAnimationInterval(UInt64 interval) noexcept
 {
-    if (interval == m_animationInterval)
+    if (interval == m_imp->animationInterval)
         return;
 
-    m_animationInterval = interval;
+    m_imp->animationInterval = interval;
 
-    if (m_animationInterval > 0)
-        m_animationsTimer->start(m_animationInterval);
+    if (m_imp->animationInterval > 0)
+        m_imp->animationsTimer->start(m_imp->animationInterval);
 }
 
 void CZCore::setKeymap(std::shared_ptr<CZKeymap> keymap) noexcept
 {
-    if (keymap == m_keymap)
+    if (keymap == m_imp->keymap)
         return;
 
-    m_keymap = keymap;
+    m_imp->keymap = keymap;
     onKeymapChanged.notify();
+}
+
+int CZCore::fd() const noexcept
+{
+    return m_imp->epollFd;
+}
+
+UInt64 CZCore::animationInterval() const noexcept
+{
+    return m_imp->animationInterval;
+}
+
+size_t CZCore::animationCount() const noexcept
+{
+    return m_imp->animations.size();
+}
+
+const std::vector<CZAnimation*> &CZCore::animations() const noexcept
+{
+    return m_imp->animations;
+}
+
+std::shared_ptr<CZKeymap> CZCore::keymap() const noexcept
+{
+    return m_imp->keymap;
 }

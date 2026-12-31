@@ -21,7 +21,8 @@
  * @endcode
  *
  * Listeners can be subscribed or destroyed (and owners deleted) from within a callback while the
- * signal is being emitted. Listeners subscribed during an emission don't receive it.
+ * signal is being emitted. Listeners subscribed during an emission don't receive it. The signal itself
+ * can also be destroyed (e.g. with the object it is a member of): the rest of the listeners aren't notified.
  */
 template<class...Args>
 class CZ::CZSignal : public CZSignalBase
@@ -56,13 +57,18 @@ public:
     /** @brief Invokes each subscribed callback once with @p data. */
     void notify(Args... data)
     {
+        if (listeners.empty())
+            return;
+
         std::tuple<Args...> argsTuple(std::forward<Args>(data)...);
 
         for (auto *listener : listeners)
             setNotified(*listener, false);
 
+        Emission current { *this };
+
     retry:
-        changed = false;
+        current.listenersChanged = false;
 
         for (auto *listener : listeners)
         {
@@ -72,7 +78,11 @@ public:
             setNotified(*listener, true);
             listener->invoke(&argsTuple);
 
-            if (changed)
+            // Nothing of this signal can be used
+            if (current.signalDestroyed)
+                return;
+
+            if (current.listenersChanged)
                 goto retry;
         }
     }

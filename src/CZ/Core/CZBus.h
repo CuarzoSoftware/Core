@@ -41,13 +41,13 @@ public:
     static std::shared_ptr<CZBus> GetUser() noexcept;
 
     /** @brief Event source that dispatches incoming messages from the event loop. */
-    std::shared_ptr<CZEventSource> eventSource() const noexcept { return m_eventSource; }
+    std::shared_ptr<CZEventSource> eventSource() const noexcept;
 
     /** @brief Time in milliseconds until sd-bus needs processing (rounded up), or -1 if there is no timeout or on error. */
     int timeoutMS() const noexcept;
 
     /** @brief The underlying sd-bus connection. */
-    sd_bus *bus() const noexcept { return m_bus; }
+    sd_bus *bus() const noexcept;
 
     /**
      * @brief Processes messages sd-bus already read but didn't dispatch.

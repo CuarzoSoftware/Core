@@ -49,7 +49,8 @@ std::shared_ptr<CZKeymap> CZKeymap::MakeServer(const xkb_rule_names &names) noex
         return {};
     }
 
-    const auto strSize { strlen(str) };
+    // With the null terminator: clients may read it as a string (see Wayland's xkb_v1 keymap format)
+    const auto strSize { strlen(str) + 1 };
     auto shm { CZSharedMemory::Make(strSize, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600) };
 
     if (!shm)
@@ -63,13 +64,13 @@ std::shared_ptr<CZKeymap> CZKeymap::MakeServer(const xkb_rule_names &names) noex
     }
 
     memcpy(shm->map(), str, strSize);
+    free(str);
 
     auto roFd { shm_open(shm->name().c_str(), O_RDONLY | O_CLOEXEC, 0600) };
 
     if (roFd < 0)
     {
         CZLog(CZError, CZLN, "Failed to create read only fd");
-        free(str);
         xkb_state_unref(state);
         xkb_keymap_unref(keymap);
         xkb_context_unref(context);
@@ -98,7 +99,7 @@ std::shared_ptr<CZ::CZKeymap> CZKeymap::MakeClient(int fd, size_t size) noexcept
         return {};
     }
 
-    auto *keymap { xkb_keymap_new_from_string(context, map, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) };
+    auto *keymap { xkb_keymap_new_from_buffer(context, map, strnlen(map, size), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) };
     munmap((void*)map, size);
 
     if (!keymap)
@@ -353,4 +354,70 @@ UInt32 CZKeymap::baseKeysym(UInt32 code) const noexcept
         return 0;
 
     return xkb_keysym_to_lower(syms[0]);
+}
+
+bool CZKeymap::isClient() const noexcept
+{
+    return m_isClient;
+}
+
+const std::unordered_set<UInt32> &CZKeymap::pressedKeys() const noexcept
+{
+    return m_pressedKeys;
+}
+
+xkb_context *CZKeymap::context() const noexcept
+{
+    return m_context;
+}
+
+xkb_keymap *CZKeymap::keymap() const noexcept
+{
+    return m_keymap;
+}
+
+xkb_state *CZKeymap::state() const noexcept
+{
+    return m_state;
+}
+
+const CZKeyModifiers &CZKeymap::modifiers() const noexcept
+{
+    return m_modifiers;
+}
+
+xkb_compose_table *CZKeymap::composeTable() const noexcept
+{
+    return m_composeTable;
+}
+
+xkb_compose_state *CZKeymap::composeState() const noexcept
+{
+    return m_composeState;
+}
+
+Int32 CZKeymap::repeatRateMs() const noexcept
+{
+    return m_repeatRateMs;
+}
+
+Int32 CZKeymap::repeatDelayMs() const noexcept
+{
+    return m_repeatDelayMs;
+}
+
+int CZKeymap::fd() const noexcept
+{
+    return m_fd;
+}
+
+size_t CZKeymap::size() const noexcept
+{
+    return m_size;
+}
+
+CZKeymap::CZKeymap(xkb_context *context, xkb_keymap *keymap, xkb_state *state, int fd, size_t size, bool isClient) noexcept :
+    m_context(context), m_keymap(keymap), m_state(state), m_fd(fd), m_size(size), m_isClient(isClient)
+{
+    loadComposeTable();
 }

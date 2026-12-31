@@ -1,0 +1,61 @@
+name: Tests
+
+# Builds the library and runs its unit tests (src/tests/unit) after each merge to main, and by hand
+# from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Release
+            options: --buildtype=release
+          # Memory errors, leaks and undefined behavior
+          - name: Sanitizers
+            options: --buildtype=debugoptimized -Db_sanitize=address,undefined
+    env:
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      # Skia takes too long to build: its package comes from the Cuarzo repository
+      - name: Install dependencies
+        run: |
+          dnf -y install dnf5-plugins
+          dnf config-manager addrepo --from-repofile=https://download.opensuse.org/repositories/home:/cuarzo/Fedora_45/home:cuarzo.repo
+          dnf -y install git gcc-c++ meson libasan libubsan \
+            cz-skia-devel libxkbcommon-devel systemd-devel gtest-devel \
+            dbus-daemon util-linux xkeyboard-config libX11-common
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          meson setup build --wrap-mode=nofallback --werror -Dtests=enabled ${{ matrix.options }}
+          meson compile -C build
+
+      - name: Run the tests
+        run: meson test -C build --suite cz-core --print-errorlogs
+
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-${{ matrix.name }}
+          path: build/meson-logs/testlog.txt

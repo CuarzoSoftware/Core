@@ -231,7 +231,7 @@ std::optional<int> ParseTime(const std::string &input) noexcept
     while (i < text.size() && isdigit(static_cast<unsigned char>(text[i])))
         i++;
 
-    if (i == 0)
+    if (i == 0 || i > 4)
         return std::nullopt;
 
     // "941pm", "0941": hours and minutes together
@@ -252,7 +252,7 @@ std::optional<int> ParseTime(const std::string &input) noexcept
             while (i < text.size() && isdigit(static_cast<unsigned char>(text[i])))
                 i++;
 
-            if (i == start)
+            if (i == start || i - start > 2)
                 return std::nullopt;
 
             m = std::stoi(text.substr(start, i - start));

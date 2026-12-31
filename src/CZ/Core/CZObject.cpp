@@ -1,34 +1,45 @@
-#include <CZ/Core/CZObject.h>
+#include <CZ/Core/Private/CZObjectPrivate.h>
 #include <CZ/Core/CZWeak.h>
 
 using namespace CZ;
+
+CZObject::ObjectImp &CZObject::objectImp() const noexcept
+{
+    if (!m_objectImp)
+        m_objectImp = new ObjectImp();
+
+    return *m_objectImp;
+}
 
 void CZObject::installEventFilter(CZObject *monitor) const noexcept
 {
     if (!monitor)
         return;
 
-    const auto &it { monitor->m_eventFilterSubscriptions.find((CZObject*)this) };
+    auto &filters { objectImp().installedEventFilters };
+    auto &subscriptions { monitor->objectImp().eventFilterSubscriptions };
+    const auto it { subscriptions.find((CZObject*)this) };
 
     // Already installed, move to front
-    if (it != monitor->m_eventFilterSubscriptions.end())
-        m_installedEventFilters.erase(it->second);
+    if (it != subscriptions.end())
+        filters.erase(it->second);
 
-    m_installedEventFilters.push_front(monitor);
-    monitor->m_eventFilterSubscriptions[(CZObject*)this] = m_installedEventFilters.begin();
+    filters.push_front(monitor);
+    subscriptions[(CZObject*)this] = filters.begin();
 }
 
 void CZObject::removeEventFilter(CZObject *monitor) const noexcept
 {
-    if (!monitor)
+    if (!monitor || !monitor->m_objectImp)
         return;
 
-    const auto &it { monitor->m_eventFilterSubscriptions.find((CZObject*)this) };
+    auto &subscriptions { monitor->m_objectImp->eventFilterSubscriptions };
+    const auto it { subscriptions.find((CZObject*)this) };
 
-    if (it != monitor->m_eventFilterSubscriptions.end())
+    if (it != subscriptions.end())
     {
-        m_installedEventFilters.erase(it->second);
-        monitor->m_eventFilterSubscriptions.erase(it);
+        m_objectImp->installedEventFilters.erase(it->second);
+        subscriptions.erase(it);
     }
 }
 
@@ -41,11 +52,16 @@ CZObject::~CZObject() noexcept
 {
     notifyDestruction();
 
-    while (!m_eventFilterSubscriptions.empty())
-        m_eventFilterSubscriptions.begin()->first->removeEventFilter(this);
+    if (!m_objectImp)
+        return;
 
-    while (!m_installedEventFilters.empty())
-        removeEventFilter(m_installedEventFilters.back());
+    while (!m_objectImp->eventFilterSubscriptions.empty())
+        m_objectImp->eventFilterSubscriptions.begin()->first->removeEventFilter(this);
+
+    while (!m_objectImp->installedEventFilters.empty())
+        removeEventFilter(m_objectImp->installedEventFilters.back());
+
+    delete m_objectImp;
 }
 
 void CZObject::notifyDestruction() noexcept
@@ -61,11 +77,8 @@ void CZObject::notifyDestruction() noexcept
 
     while (!m_weakRefs.empty())
     {
-        CZWeak<CZObject> *weak { (CZWeak<CZObject>*)m_weakRefs.back() };
-        weak->m_object = nullptr;
+        CZWeakBase *weak { m_weakRefs.back() };
         m_weakRefs.pop_back();
-
-        if (weak->m_onDestroyCallback)
-            (*weak->m_onDestroyCallback)(this);
+        weak->objectDestroyed();
     }
 }

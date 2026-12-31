@@ -19,6 +19,7 @@
 - [📖 C++ API Documentation](https://cuarzosoftware.github.io/Cuarzo/)
 - [📦 Downloads](https://github.com/CuarzoSoftware/Cuarzo)
 - [⚙️ Environment Variables](https://cuarzosoftware.github.io/Cuarzo/environment_page.html)
+- [🧪 Testing](https://cuarzosoftware.github.io/Cuarzo/testing_page.html)
 
 ### Features
 

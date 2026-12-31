@@ -108,13 +108,20 @@ protected:
     }
 
 private:
-    friend class CZWeakUtils;
+    friend class CZWeakBase;
     friend class CZListener;
     friend class CZCore;
-    mutable std::list<CZObject*> m_installedEventFilters;
-    mutable std::unordered_map<CZObject*, std::list<CZObject*>::iterator> m_eventFilterSubscriptions;
+
+    // Part of the ABI, must not change: anything new goes in ObjectImp (named so because every subclass sees it, and may have its own Imp)
+    class ObjectImp;
+    ObjectImp &objectImp() const noexcept; // Created the first time
     std::vector<CZListener*> m_listeners;
-    mutable std::vector<void*> m_weakRefs;
+    mutable std::vector<CZWeakBase*> m_weakRefs;
+    mutable ObjectImp *m_objectImp { nullptr }; // Only the objects that need it have one
     bool m_destroyed { false };
+
+    // Tail padding, declared so that subclasses can't place their members in it:
+    // new small members can take these bytes without breaking the ABI
+    [[maybe_unused]] UInt8 m_reserved[7] {};
 };
 #endif

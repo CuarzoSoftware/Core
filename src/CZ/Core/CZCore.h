@@ -51,7 +51,7 @@ public:
      *
      * @return File descriptor associated with the main loop.
      */
-    int fd() const noexcept { return m_epollFd; }
+    int fd() const noexcept;
 
     /**
      * @brief Unblocks the main event loop if it is currently waiting.
@@ -117,7 +117,7 @@ public:
      *
      * @return Current animation update interval in milliseconds.
      */
-    UInt64 animationInterval() const noexcept { return m_animationInterval; }
+    UInt64 animationInterval() const noexcept;
 
     /**
      * @brief Sets the interval in milliseconds for automatic animation updates.
@@ -133,13 +133,13 @@ public:
      *       stopped (they persist until destroyed). To decide whether continued repainting is
      *       needed, use hasRunningAnimations() instead.
      */
-    size_t animationCount() const noexcept { return m_animations.size(); }
+    size_t animationCount() const noexcept;
 
     /**
      * @brief The registered animation objects (running or not, see CZAnimation::isRunning()), e.g. to
      *        debug which ones keep running.
      */
-    const std::vector<CZAnimation*> &animations() const noexcept { return m_animations; }
+    const std::vector<CZAnimation*> &animations() const noexcept;
 
     /**
      * @brief Whether any registered animation is currently running.
@@ -152,7 +152,7 @@ public:
     void setKeymap(std::shared_ptr<CZKeymap> keymap) noexcept;
 
     /** @brief The current keymap. A default server keymap is created when CZCore is initialized. */
-    std::shared_ptr<CZKeymap> keymap() const noexcept { return m_keymap; }
+    std::shared_ptr<CZKeymap> keymap() const noexcept;
 
     /** @brief Emitted after setKeymap() changes the keymap. */
     CZSignal<> onKeymapChanged;
@@ -162,15 +162,6 @@ private:
     friend class CZEventSource;
     friend class CZAnimation;
     friend class CZTimer;
-    friend class LCompositor;
-    friend class LKeyboard;
-
-    enum class Owner
-    {
-        None,
-        Louvre,
-        Marco
-    };
 
     CZCore() noexcept;
     bool init() noexcept;
@@ -179,24 +170,8 @@ private:
     void updateEventSources() noexcept;
     void updateTimers() noexcept;
     void scheduleTimer() noexcept;
-    int m_epollFd;
-    std::vector<epoll_event> m_epollEvents;
-    std::vector<std::shared_ptr<CZEventSource>> m_currentEventSources;
-    std::vector<std::shared_ptr<CZEventSource>> m_pendingEventSources;
-    std::shared_ptr<CZBooleanEventSource> m_loopUnlocker;
-    CZSafeEventQueue m_eventQueue;
-    Owner m_owner { Owner::None };
-
-    std::shared_ptr<CZEventSource> m_timersSource;
-    std::vector<CZTimer*> m_timers;
-    bool m_timersChanged { false };
-
-    std::vector<CZAnimation*> m_animations;
-    std::unique_ptr<CZTimer> m_animationsTimer;
-    bool m_animationsChanged { false };
-    UInt64 m_animationInterval { 8 };
-
-    std::shared_ptr<CZKeymap> m_keymap;
+    class Imp;
+    std::unique_ptr<Imp> m_imp;
 };
 
 #endif // CZCORE_H

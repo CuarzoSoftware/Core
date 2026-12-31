@@ -124,3 +124,13 @@ void CZColorSchemeMonitor::set(CZColorScheme scheme) noexcept
     m_colorScheme = scheme;
     onChanged.notify(scheme);
 }
+
+CZColorScheme CZColorSchemeMonitor::colorScheme() const noexcept
+{
+    return m_colorScheme;
+}
+
+bool CZColorSchemeMonitor::known() const noexcept
+{
+    return m_known;
+}

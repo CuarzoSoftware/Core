@@ -2,7 +2,10 @@
 #include <CZ/Core/CZBus.h>
 #include <CZ/Core/CZLog.h>
 #include <systemd/sd-bus.h>
+#include <algorithm>
+#include <climits>
 #include <cstring>
+#include <ctime>
 
 using namespace CZ;
 
@@ -108,21 +111,32 @@ std::shared_ptr<CZBus> CZBus::GetUser() noexcept
     return s_user.lock();
 }
 
+// The clock of sd_bus_get_timeout()
+static UInt64 MonotonicUsec() noexcept
+{
+    timespec ts {};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return UInt64(ts.tv_sec) * 1000000 + UInt64(ts.tv_nsec) / 1000;
+}
+
 int CZBus::timeoutMS() const noexcept
 {
-    int r;
-    UInt64 timeout;
+    UInt64 timeout { UINT64_MAX };
 
-    r = sd_bus_get_timeout(m_bus, &timeout);
-    if (r < 0) {
-        CZLog(CZError, CZLN, "Failed to connect to system bus: {}", strerror(-r));
+    // Fails after a disconnection
+    if (sd_bus_get_timeout(m_bus, &timeout) < 0)
         return -1;
-    }
 
     if (timeout == UINT64_MAX)
         return -1;
 
-    return (int)((timeout + 999) / 1000);
+    // An absolute time, except 0 (messages are waiting in the read queue)
+    const UInt64 now { MonotonicUsec() };
+
+    if (timeout <= now)
+        return 0;
+
+    return int(std::min<UInt64>((timeout - now + 999) / 1000, INT_MAX));
 }
 
 CZBus::~CZBus() noexcept
@@ -132,10 +146,10 @@ CZBus::~CZBus() noexcept
 
 void CZBus::processQueued() noexcept
 {
-    // A zero timeout means "process now": messages are waiting in the read queue.
+    // Due: messages are waiting in the read queue (zero), or a call got no reply in time
     UInt64 usec { UINT64_MAX };
 
-    if (sd_bus_get_timeout(m_bus, &usec) < 0 || usec != 0)
+    if (sd_bus_get_timeout(m_bus, &usec) < 0 || usec > MonotonicUsec())
         return;
 
     int r;
@@ -147,4 +161,14 @@ void CZBus::processQueued() noexcept
 
     if (m_eventSource)
         m_eventSource->setEvents(sd_bus_get_events(m_bus));
+}
+
+std::shared_ptr<CZEventSource> CZBus::eventSource() const noexcept
+{
+    return m_eventSource;
+}
+
+sd_bus *CZBus::bus() const noexcept
+{
+    return m_bus;
 }

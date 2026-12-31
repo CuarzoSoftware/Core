@@ -32,7 +32,7 @@ namespace CZ
     class CZSafeEventQueue;
     class CZLockGuard;
     class CZKeymap;
-    class CZWeakUtils;
+    class CZWeakBase;
     template <class T> class CZWeak;
     template <class T> class CZBitset;
     class CZSignalBase;

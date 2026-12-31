@@ -1,0 +1,2 @@
+# Not "auto": distributions turn those on (--auto-features=enabled), and packages don't need GoogleTest
+option('tests', type : 'feature', value : 'disabled', description : 'Build the unit tests (needs GoogleTest)')
